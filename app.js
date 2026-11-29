@@ -266,6 +266,14 @@
     const key = /KEY|BOARD|ACTIVE|PUBLIC|MAINNET/.test(a.text || "");
     return h("li", { class: key ? "key" : null }, h("span", { class: "t", text: when(a.at) }), String(a.text || "").slice(0, 420));
   }
+  // The two rounds side by side: what each was, how it ended or stands, what we did (binpick.rounds, written by Session A).
+  function renderRounds() {
+    const r = (STATE.binpick || {}).rounds;
+    if (!r || !(r.rows || []).length) return null;
+    return panel(r.title || "The rounds: where each one stands", r.sub || "",
+      table(["", r.head1 || "Round 1 (closed)", r.head2 || "Round 2 (running)"], r.rows.map((x) => [h("strong", { text: x[0] }), x[1], x[2]])),
+      r.note ? h("p", { class: "note", text: r.note }) : null);
+  }
   function renderTask() {
     const t = (STATE.binpick || {}).task2;
     if (!t || roundNow() < 2) return null;
@@ -286,7 +294,7 @@
     const team = ((v.discord || {}).team || []).slice().reverse();
     const r2 = roundNow() >= 2;
     return [
-      renderTask(), r2Versions(),
+      renderRounds(), renderTask(), r2Versions(),
       h("div", { class: "grid two" }, renderPipeline(),
         panel("Latest from the organisers", "Their messages in the SN58 channel",
           team.length ? h("ul", { class: "feed" }, team.slice(0, 2).map((m) => h("li", { class: "key" }, h("span", { class: "t", text: m.at }), h("span", { class: "who", text: m.who }), m.text))) : h("div", { class: "empty", text: "Nothing yet." }))),
