@@ -266,6 +266,62 @@
     const key = /KEY|BOARD|ACTIVE|PUBLIC|MAINNET/.test(a.text || "");
     return h("li", { class: key ? "key" : null }, h("span", { class: "t", text: when(a.at) }), String(a.text || "").slice(0, 420));
   }
+  // Score progress (binpick.progress, written by Session A): our versions against the board, on one axis. Our line
+  // carries the accent; the board's first and third place are neutral context lines told apart by dash and label.
+  function renderProgress() {
+    const g = (STATE.binpick || {}).progress;
+    if (!g || !(g.ours || []).length) return null;
+    const W = 720, H = 300, L = 44, R = 150, T = 14, B = 34;
+    const t0 = Date.parse(g.t0), t1 = Date.parse(g.t1), y0 = g.y0 || 0.3, y1 = g.y1 || 0.85;
+    const X = (t) => L + ((Date.parse(t) - t0) / (t1 - t0)) * (W - L - R), Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+    const svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "prog", role: "img", "aria-label": g.title || "Score progress" });
+    const day = 86400000, fmtD = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Berlin" });
+    for (let v = Math.ceil(y0 * 10) / 10; v <= y1 + 1e-9; v += 0.1) {
+      svg.append(s("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: "grid" }), s("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, v.toFixed(1)));
+    }
+    for (let d = Math.ceil(t0 / day) * day; d <= t1; d += day) svg.append(s("text", { x: L + ((d - t0) / (t1 - t0)) * (W - L - R), y: H - B + 16, "text-anchor": "middle" }, fmtD(d)));
+    if (g.goal) {
+      svg.append(s("rect", { x: L, y: Y(g.goal[1]), width: W - L - R, height: Y(g.goal[0]) - Y(g.goal[1]), class: "goal" }));
+      svg.append(s("text", { x: W - R + 8, y: Y((g.goal[0] + g.goal[1]) / 2) + 4, class: "lab" }, "Goal " + g.goal[0].toFixed(2) + " to " + g.goal[1].toFixed(2)));
+    }
+    const now = g.now ? Date.parse(g.now) : Date.now(), xn = L + ((Math.min(now, t1) - t0) / (t1 - t0)) * (W - L - R);
+    svg.append(s("line", { x1: xn, x2: xn, y1: T, y2: H - B, class: "now" }), s("text", { x: xn, y: T + 10, "text-anchor": "end", dx: -4 }, "now"));
+    const step = (pts, cls, label) => {
+      if (!pts || !pts.length) return;
+      let d = "";
+      pts.forEach((p, i) => { d += (i ? " H " + X(p.t) + " V " + Y(p.score) : "M " + X(p.t) + " " + Y(p.score)); });
+      d += " H " + xn;
+      svg.append(s("path", { d: d, class: cls, fill: "none" }));
+      const last = pts[pts.length - 1];
+      svg.append(s("text", { x: W - R + 8, y: Y(last.score) + 4, class: "lab" }, label + " " + last.score.toFixed(3)));
+      pts.forEach((p) => { const c = s("circle", { cx: X(p.t), cy: Y(p.score), r: 3, class: cls + " pt" }); c.append(s("title", null, label + ": " + p.score.toFixed(3) + (p.who ? " (" + p.who + ")" : "") + ", " + new Date(p.t).toLocaleString("en-GB", { timeZone: "Europe/Berlin" }))); svg.append(c); });
+    };
+    step(g.first, "first", "Board, first");
+    step(g.third, "third", "Board, third");
+    let d = "";
+    g.ours.forEach((p, i) => { d += (i ? " L " : "M ") + X(p.t) + " " + Y(p.score); });
+    svg.append(s("path", { d: d, class: "ours", fill: "none" }));
+    g.ours.forEach((p, i) => {
+      const c = s("circle", { cx: X(p.t), cy: Y(p.score), r: 5, class: "ours pt" });
+      c.append(s("title", null, p.name + ": " + p.score.toFixed(3) + ", " + new Date(p.t).toLocaleString("en-GB", { timeZone: "Europe/Berlin" }) + (p.note ? ". " + p.note : "")));
+      svg.append(c, s("text", { x: X(p.t), y: Y(p.score) + (i % 2 ? 18 : -10), "text-anchor": "middle", class: "lab" }, p.name + " " + p.score.toFixed(3)));
+    });
+    (g.research || []).forEach((p) => {
+      const c = s("circle", { cx: X(p.t), cy: Y(p.score), r: 4.5, class: "research pt" });
+      c.append(s("title", null, p.name + ": " + p.score.toFixed(3) + " (research version, not a candidate)"));
+      svg.append(c);
+    });
+    const lastO = g.ours[g.ours.length - 1];
+    svg.append(s("text", { x: W - R + 8, y: Y(lastO.score) + 4, class: "lab strong" }, "Our candidate " + lastO.score.toFixed(3)));
+    const legend = h("p", { class: "note" }, h("span", { class: "key ours", text: "● our candidate (fresh scenes)" }), " · ",
+      h("span", { class: "key research", text: "○ research version" }), " · ", h("span", { class: "key first", text: "— board, first place" }), " · ",
+      h("span", { class: "key third", text: "- - board, third place (what a rank needs)" }));
+    const rows = g.ours.map((p) => [p.name, h("td", { class: "num", text: p.score.toFixed(3) }), new Date(p.t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), p.note || ""])
+      .concat((g.first || []).map((p) => ["Board, first place", h("td", { class: "num", text: p.score.toFixed(3) }), new Date(p.t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), p.who || ""]))
+      .concat((g.third || []).map((p) => ["Board, third place", h("td", { class: "num", text: p.score.toFixed(3) }), new Date(p.t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), p.who || ""]));
+    return panel(g.title || "Score progress", g.sub || "", svg, legend, g.note ? h("p", { class: "note", text: g.note }) : null,
+      h("details", null, h("summary", { text: "The numbers as a table" }), table(["", { t: "Score", num: true }, "When (CET)", "Note"], rows)));
+  }
   // The two rounds side by side: what each was, how it ended or stands, what we did (binpick.rounds, written by Session A).
   function renderRounds() {
     const r = (STATE.binpick || {}).rounds;
@@ -294,7 +350,7 @@
     const team = ((v.discord || {}).team || []).slice().reverse();
     const r2 = roundNow() >= 2;
     return [
-      renderRounds(), renderTask(), r2Versions(),
+      renderProgress(), renderRounds(), renderTask(), r2Versions(),
       h("div", { class: "grid two" }, renderPipeline(),
         panel("Latest from the organisers", "Their messages in the SN58 channel",
           team.length ? h("ul", { class: "feed" }, team.slice(0, 2).map((m) => h("li", { class: "key" }, h("span", { class: "t", text: m.at }), h("span", { class: "who", text: m.who }), m.text))) : h("div", { class: "empty", text: "Nothing yet." }))),
