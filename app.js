@@ -200,8 +200,8 @@
   }
   function renderMachines() {
     const ms = (V2().machines || {}), list = ms.machines || [];
-    if (!list.length) return panel("Computers", "Three 32-core machines", h("div", { class: "empty", text: "No machine status yet." }));
-    return panel("Computers", "Three 32-core machines · checked " + ago(ms.at),
+    if (!list.length) return panel("Computers", "Three 32-core machines and one 4-core machine", h("div", { class: "empty", text: "No machine status yet." }));
+    return panel("Computers", "Three 32-core machines and one 4-core machine · checked " + ago(ms.at),
       h("div", { class: "grid three" }, list.map((m) => {
         if (!m.reachable) return h("div", { class: "machine" }, h("div", { class: "name", text: m.name }), h("div", { class: "role", text: m.role || "" }), chip("invalid", "Not reachable"));
         const busy = Math.round(100 * (m.busy || 0));
