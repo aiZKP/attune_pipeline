@@ -256,8 +256,8 @@
   }
   // The live cards alone: shown while binpick.machines_rank is missing.
   function liveMachines(ms, list) {
-    if (!list.length) return panel("Computers", "Eight machines: three with 32 cores, three with 38, one pod with 51 CPUs, one with 4", h("div", { class: "empty", text: "No machine status yet." }));
-    return panel("Computers", "Eight machines: three with 32 cores, three with 38, one pod with 51 CPUs, one with 4 · checked " + ago(ms.at),
+    if (!list.length) return panel("Computers", "Eight machines: three with 32 cores, three with 38, one with 47, one with 4", h("div", { class: "empty", text: "No machine status yet." }));
+    return panel("Computers", "Eight machines: three with 32 cores, three with 38, one with 47, one with 4 · checked " + ago(ms.at),
       h("div", { class: "grid three" }, list.map((m) => {
         if (!m.reachable) return h("div", { class: "machine" }, h("div", { class: "name", text: m.name }), h("div", { class: "role", text: m.role || "" }), chip("invalid", "Not reachable"));
         const busy = Math.round(100 * (m.busy || 0));
