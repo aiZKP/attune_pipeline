@@ -196,18 +196,82 @@ tr.detail td { background: var(--surface-2); color: var(--text-secondary); paddi
 .kv dt { color: var(--text-muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 
-/* chart */
-.chart { width: 100%; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.chart text { fill: var(--text-secondary); font-size: 11px; font-family: var(--font); }
-.chart .lab { fill: var(--text-primary); font-weight: 600; }
-.chart .gridline { stroke: var(--grid); stroke-width: 1; }
-.chart .ref { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 4 4; }
-.chart .line { stroke: var(--accent); stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.chart .pt { fill: var(--accent); stroke: var(--surface-1); stroke-width: 2; }
-.chart .hit { fill: transparent; cursor: pointer; }
-.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; z-index: 5; max-width: 260px; }
-.chartbox { position: relative; }
+/* round selector: one row above everything it scopes (KPIs, score chart, versions, ideas, methods, the board) */
+.roundbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.seg {
+  appearance: none; font: inherit; font-size: 13px; line-height: 1.3; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+}
+.seg .st { color: var(--text-muted); }
+.seg:hover { background: var(--surface-2); }
+.seg[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); font-weight: 600; }
+.seg[aria-pressed="true"] .st { font-weight: 400; color: var(--text-secondary); }
+
+/* charts: one form for every round, drawn at the box's own width so text is never scaled */
+.chartbox { position: relative; margin: 2px 0 6px; }
+.chartbox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chartbox text { fill: var(--text-secondary); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chartbox .gridline { stroke: var(--grid); stroke-width: 1; }
+.chartbox .axis { stroke: var(--baseline); stroke-width: 1; }
+.chartbox .ref { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 3 4; }
+.chartbox .ref.goal { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 7 4; }
+.chartbox .band { fill: var(--surface-2); }
+.chartbox .reflab.goal, .chartbox .marklab.deadline { fill: var(--text-primary); font-weight: 600; }
+.chartbox .mark { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 2 3; }
+.chartbox .mark.deadline { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.chartbox .mark.end { stroke: var(--baseline); stroke-dasharray: none; }
+.chartbox .leader { stroke: var(--baseline); stroke-width: 1; fill: none; }
+.chartbox .sl { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chartbox .sl.ours { stroke: var(--accent); stroke-width: 2.5; }
+.chartbox .sl.first { stroke: var(--text-secondary); }
+.chartbox .sl.third { stroke: var(--text-muted); stroke-dasharray: 6 4; stroke-linecap: butt; }
+.chartbox .pt { stroke: var(--surface-1); stroke-width: 2; }
+.chartbox .pt.ours { fill: var(--accent); }
+.chartbox .pt.research { fill: var(--surface-1); stroke: var(--accent); }
+.chartbox .pt.first { fill: var(--text-secondary); }
+.chartbox .pt.third { fill: var(--text-muted); }
+.chartbox .pt.hot { stroke-width: 3; }
+.chartbox .lab { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; }
+.chartbox .halo { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+.chartbox .xhair { stroke: var(--text-muted); stroke-width: 1; }
+.chartbox .hit { fill: transparent; cursor: crosshair; outline: none; }
+.chartbox .hit:focus-visible { stroke: var(--focus); stroke-width: 2; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; z-index: 5; width: max-content; max-width: 300px; }
+.tip .th { font-weight: 600; margin-bottom: 3px; }
+.tip .row { display: flex; align-items: center; gap: 7px; }
+.tip .row strong { font-variant-numeric: tabular-nums; min-width: 42px; }
+.tip .row .nm { color: var(--text-secondary); }
+.tip .meta { margin-top: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 4px; font-size: 12.5px; color: var(--text-secondary); }
+.legend .item { display: inline-flex; align-items: center; gap: 6px; }
+.lk { display: inline-block; flex: none; width: 16px; height: 0; border-top: 2px solid var(--text-secondary); }
+.lk.ours { border-top: 3px solid var(--accent); }
+.lk.research { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; }
+.lk.third { border-top: 2px dashed var(--text-muted); }
+.lk.ref { border-top: 1.5px dashed var(--text-secondary); }
+
+/* idea queue and machine ranking */
+.lane { display: inline-block; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.idn { color: var(--text-muted); }
+.sub2 { display: block; color: var(--text-muted); font-size: 12px; }
+table.ideas td, table.ranked td { font-size: 12.5px; }
+.speed { display: inline-flex; align-items: center; gap: 8px; }
+.speed .track { display: inline-block; width: 64px; height: 8px; }
+.speed .sbar { display: block; height: 8px; background: var(--accent); border-radius: 0 4px 4px 0; }
+td .now { min-width: 220px; }
+td .now .doing { overflow-wrap: anywhere; }
+td .now .loadrow { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+td .now .loadrow .meter { flex: 1; min-width: 70px; margin: 0; }
+td .now .loadrow .meta { white-space: nowrap; font-size: 12px; }
+@media (max-width: 640px) {
+  /* the wide tables become one card per row, each value with its column's name */
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { padding: 8px 0; border-bottom: 1px solid var(--baseline); }
+  table.stack td { border: 0; padding: 2px 0 2px 86px; text-align: left; white-space: normal; position: relative; min-height: 22px; }
+  table.stack td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 3px; width: 78px; color: var(--text-muted); font-size: 12px; }
+  td .now { min-width: 0; }
+}
 
 /* lock */
 form.lock { max-width: 380px; margin: 60px auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; }
@@ -227,19 +291,3 @@ form.lock label { display: flex; gap: 8px; align-items: center; color: var(--tex
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi .v { font-size: 20px; }
 }
-
-/* Score progress chart: one accent series (ours) on neutral context lines; text in ink tokens */
-svg.prog { width: 100%; height: auto; max-width: 860px; display: block; }
-svg.prog text { font-size: 11px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
-svg.prog text.lab { font-size: 11.5px; fill: var(--text-primary); }
-svg.prog text.strong { font-weight: 600; }
-svg.prog .grid { stroke: var(--grid); stroke-width: 1; }
-svg.prog .now { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 2 3; }
-svg.prog .goal { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
-svg.prog path.ours { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-svg.prog circle.ours { fill: var(--accent); stroke: var(--surface-1); stroke-width: 2; }
-svg.prog circle.research { fill: var(--surface-1); stroke: var(--accent); stroke-width: 2; }
-svg.prog path.first { stroke: var(--text-secondary); stroke-width: 2; }
-svg.prog path.third { stroke: var(--text-muted); stroke-width: 2; stroke-dasharray: 6 4; }
-svg.prog circle.first, svg.prog circle.third { fill: var(--text-secondary); stroke: var(--surface-1); stroke-width: 1.5; }
-.key.ours, .key.research { color: var(--accent); }
