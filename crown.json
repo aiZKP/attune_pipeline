@@ -75,9 +75,7 @@
     }
   },
   "watch": {
-    "errors": [
-      "whitepaper: HTTPError"
-    ],
+    "errors": [],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -160,10 +158,10 @@
       "attune-subnet": "2026-11-20T14:09:39Z",
       "vector-orchestrator": "2026-11-09T13:12:31Z",
       "RoboTwin-Vector": "2026-10-07T17:29:41Z",
-      "vector-miner": "2026-11-28T09:06:56Z",
-      "vector-env": "2026-12-02T14:30:18Z",
-      "vector-sim": "2026-11-28T09:06:55Z",
-      "vector-validator": "2026-11-28T09:06:53Z",
+      "vector-miner": "2026-12-02T16:59:48Z",
+      "vector-env": "2026-12-02T16:59:46Z",
+      "vector-sim": "2026-12-02T16:59:47Z",
+      "vector-validator": "2026-12-02T16:59:50Z",
       "vector-app": "2026-11-25T16:12:37Z"
     },
     "org_repos": [
@@ -297,34 +295,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-02T16:59:01Z",
+  "checked_at": "2026-12-02T17:00:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-02T16:59:01Z",
+  "changed_at": "2026-12-02T17:00:02Z",
   "alerts": [
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/expert-scripts/rules",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/expert-scripts/rules"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/expert-scripts/scenes",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/expert-scripts/scenes"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/expert-scripts/serve",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/expert-scripts/serve"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/faq",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/faq"
-    },
     {
       "at": "2026-11-24T13:22:02Z",
       "kind": "docs-new-page",
@@ -531,6 +505,38 @@
       "from": "2026-11-28T09:06:54Z",
       "to": "2026-12-02T14:30:18Z",
       "text": "New commits on robotensor/vector-env (pushed 2026-12-02T14:30:18Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-02T17:00:02Z",
+      "kind": "repo-push",
+      "name": "vector-env",
+      "from": "2026-12-02T14:30:18Z",
+      "to": "2026-12-02T16:59:46Z",
+      "text": "New commits on robotensor/vector-env (pushed 2026-12-02T16:59:46Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-02T17:00:02Z",
+      "kind": "repo-push",
+      "name": "vector-miner",
+      "from": "2026-11-28T09:06:56Z",
+      "to": "2026-12-02T16:59:48Z",
+      "text": "New commits on robotensor/vector-miner (pushed 2026-12-02T16:59:48Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-02T17:00:02Z",
+      "kind": "repo-push",
+      "name": "vector-sim",
+      "from": "2026-11-28T09:06:55Z",
+      "to": "2026-12-02T16:59:47Z",
+      "text": "New commits on robotensor/vector-sim (pushed 2026-12-02T16:59:47Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-02T17:00:02Z",
+      "kind": "repo-push",
+      "name": "vector-validator",
+      "from": "2026-11-28T09:06:53Z",
+      "to": "2026-12-02T16:59:50Z",
+      "text": "New commits on robotensor/vector-validator (pushed 2026-12-02T16:59:50Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
