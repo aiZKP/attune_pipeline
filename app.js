@@ -1,15 +1,25 @@
 /* Vector V2 (Bin picking) dashboard: decrypts the lab's state and the live feed in the browser and renders them.
    Data: raw.githubusercontent.com/aiZKP/attune_pipeline/data/state.enc.json (the lab's state, on every publish) and
    signals.enc.json (the live feed, every minute, read through the GitHub API). ?src=local reads ./data/ instead.
-   Every string from the data is inserted with textContent. */
+   The page (2 Dec 2026, the round loop): round tabs; the selected round's numbers; the three sessions' live steps; the
+   pipeline board; the machines; the round's score chart; the announcements.
+   Every string from the data is inserted as text (textContent or text nodes), never as HTML.
+   Test hook: a local harness may define window.__DASH_FIXTURE__ = {state, signals, round?, now?} before this file
+   loads; the page then renders that fixture and fetches and decrypts nothing. Production never defines it. */
 "use strict";
 (function () {
   const params = new URLSearchParams(location.search);
+  const FX = window.__DASH_FIXTURE__;
+  const FIX = FX && Object.prototype.toString.call(FX) === "[object Object]" ? FX : null;
   const CONF = {
     dataBase: params.get("src") === "local" ? "./data/" : "https://raw.githubusercontent.com/aiZKP/attune_pipeline/data/",
     signalsApi: "https://api.github.com/repos/aiZKP/attune_pipeline/contents/signals.enc.json?ref=data",
     stateMs: 60000, signalsMs: 20000, keyStore: "attune.key.v1",
+    staleMs: 30 * 60000, feedItems: 15, cardsShown: 8, textCut: 280,
   };
+  // a fixture may pin the clock, so a harness can show a round in progress
+  const SKEW = FIX && typeof FIX.now === "string" && isFinite(Date.parse(FIX.now)) ? Date.parse(FIX.now) - Date.now() : 0;
+  const now = () => Date.now() + SKEW;
 
   // ------------------------------------------------------------------------------------------ utils
   const $ = (sel, r) => (r || document).querySelector(sel);
@@ -46,36 +56,64 @@
     return e;
   }
   const isNum = (x) => typeof x === "number" && isFinite(x);
+  // numbers may arrive as text ("0.80", "+0.004"): read them, anything else is NaN
+  const toNum = (x) => (isNum(x) ? x : typeof x === "string" && /^\s*[+-]?\d+(\.\d+)?\s*$/.test(x) ? parseFloat(x) : NaN);
   const fmtInt = (n) => (isNum(n) ? n.toLocaleString("en-US") : "—");
-  const pct1 = (x) => (isNum(x) ? (100 * x).toFixed(1) + "%" : "—");
   // half up on the written decimals: 0.4685 shows as 0.469, as Session A writes it
   const score3 = (x) => (isNum(x) ? (Math.round(x * 1000 + 1e-9) / 1000).toFixed(3) : "—");
+  const fix2 = (x) => (isNum(x) ? x.toFixed(2) : "—");
+  const fix3 = (x) => (isNum(x) ? x.toFixed(3) : "—");
+  const signed3 = (x) => (isNum(x) ? (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(3) : "—");
+  const pct0 = (x) => (isNum(x) ? Math.round(100 * x) + "%" : "—");
+  const pct1 = (x) => (isNum(x) ? (100 * x).toFixed(1) + "%" : "—");
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+  // any value as short plain text (lists joined, objects as "key value" pairs)
+  function txt(v) {
+    if (v === null || v === undefined) return "";
+    if (Array.isArray(v)) return v.map(txt).filter(Boolean).join(", ");
+    if (typeof v === "object") return Object.keys(v).map((k) => k + " " + txt(v[k])).join(" · ");
+    return String(v);
+  }
   const b64d = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
   function b64e(u8) { let o = ""; u8.forEach((b) => { o += String.fromCharCode(b); }); return btoa(o); }
-  function ago(iso) {
-    const t = Date.parse(iso);
+
+  // ------------------------------------------------------------------------------------------ time (shown in CET)
+  const TZ = "Europe/Berlin";   // the rounds run on CET
+  const ZONES = { CET: "+01:00", CEST: "+02:00", UTC: "Z", GMT: "Z", Z: "Z" };
+  // ISO times, epoch seconds, and the Discord watch's "2026-12-01 00:46:17 CET"
+  function tms(x) {
+    if (isNum(x)) return x < 1e11 ? x * 1000 : x;
+    if (typeof x !== "string" || !x.trim()) return NaN;
+    const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(CET|CEST|UTC|GMT|Z)$/.exec(x.trim());
+    const t = m ? Date.parse(m[1] + "T" + m[2] + ZONES[m[3]]) : Date.parse(x);
+    return isFinite(t) ? t : NaN;
+  }
+  const fmtWhen = (t) => (isFinite(t) ? new Date(t).toLocaleString("en-GB", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+  const fmtDay = (t) => new Date(t).toLocaleDateString("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
+  function ago(t) {
     if (!isFinite(t)) return "—";
-    const sec = Math.max(0, (Date.now() - t) / 1000);
+    const sec = Math.max(0, (now() - t) / 1000);
+    if (sec < 10) return "just now";
     if (sec < 90) return Math.round(sec) + " s ago";
     if (sec < 5400) return Math.round(sec / 60) + " min ago";
     if (sec < 172800) return Math.round(sec / 3600) + " h ago";
     return Math.round(sec / 86400) + " days ago";
   }
-  function until(iso) {
-    const ms = Date.parse(iso) - Date.now();
+  // the header's line changes at most once a minute (it is read out by screen readers)
+  function agoCoarse(t) {
+    if (!isFinite(t)) return "—";
+    const sec = Math.max(0, (now() - t) / 1000);
+    return sec < 60 ? "under a minute ago" : sec < 5400 ? Math.floor(sec / 60) + " min ago" : ago(t);
+  }
+  function left(ms) {
     if (!isFinite(ms)) return "—";
-    if (ms <= 0) return "ended";
-    const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60);
-    return d > 0 ? d + " d " + hh + " h" : hh > 0 ? hh + " h " + (m % 60) + " min" : m + " min";
+    const t = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(t / 86400), hh = Math.floor((t % 86400) / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60;
+    return d > 0 ? d + " d " + hh + " h " + mm + " min" : hh > 0 ? hh + " h " + mm + " min " + ss + " s" : mm > 0 ? mm + " min " + ss + " s" : ss + " s";
   }
-  function when(iso) {
-    const t = Date.parse(iso);
-    return isFinite(t) ? new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : String(iso || "—");
-  }
-  const owner = (image) => String(image || "").replace(/^ghcr\.io\//, "").split("@")[0];
-  const TZ = "Europe/Berlin";   // the rounds run on CET
-  const fmtDay = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: TZ });
-  const fmtCET = (ms) => new Date(ms).toLocaleString("en-GB", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // live text: the ticker rewrites these every second
+  const agoEl = (t) => h("span", { "data-ago": isFinite(t) ? t : null, text: ago(t) });
+  const cdEl = (t) => h("span", { "data-cd": isFinite(t) ? t : null, text: left(t - now()) });
 
   // ------------------------------------------------------------------------------------------ crypto and data
   async function deriveRaw(pass, saltB64, iter) {
@@ -108,217 +146,439 @@
   }
 
   let BLOB = null, STATE = null, RAW = null, SIG = null, SIG_CT = null, SIG_SRC = "", SIG_ERR = "", sigBusy = false, stateBusy = false;
-  // round: the round the viewer picked in the round selector (null: the running round)
-  const UI = { tab: store.get("attune.v2.tab") || "overview", filter: "all", open: {}, round: null };
+  // round: the round the viewer picked (null: the running round); open: which cards, lists and tables are expanded
+  const UI = { round: null, open: {} };
+  let BOUNDARY = null;   // the next round start or end: the page redraws when it passes
   const keyName = () => CONF.keyStore + ":" + (BLOB ? BLOB.salt : "");
-  const V2 = () => (SIG && SIG.v2) || {};
-  const roundNow = () => { const v = V2(), bp = (STATE && STATE.binpick) || {}; return (v.round && v.round.n) || bp.round || 1; };
+  const V2 = () => obj(SIG && SIG.v2);
+  const LOOP = () => obj(SIG && SIG.loop);
+  const BP = () => obj(STATE && STATE.binpick);
+
+  // ------------------------------------------------------------------------------------------ sessions
+  // Each session keeps one colour everywhere (style.css: --ca, --cb, --xa).
+  const SESS = [
+    { id: "claude-a", cls: "ca", name: "Claude A", short: "A" },
+    { id: "claude-b", cls: "cb", name: "Claude B", short: "B" },
+    { id: "codex-a", cls: "xa", name: "Codex A", short: "Cx" },
+  ];
+  const sessOf = (id) => SESS.find((x) => x.id === String(id || "").toLowerCase()) || null;
+  const sClass = (id) => { const x = sessOf(id); return x ? "s-" + x.cls : "s-none"; };
+  // a session's name beside its colour: identity is never colour alone
+  function whoTag(id, label) {
+    const x = sessOf(id);
+    return h("span", { class: "who " + sClass(id) }, h("span", { class: "sw", "aria-hidden": "true" }), label || (x ? x.name : String(id || "unknown")));
+  }
 
   // ------------------------------------------------------------------------------------------ small pieces
-  const CHIPS = {
-    kept: ["good", "✓", "Kept"], banned: ["critical", "⊘", "Banned"], running: ["info", "▶", "Running"],
-    queued: ["neutral", "•", "Queued"], research: ["neutral", "✎", "Research"], invalid: ["serious", "!", "Invalid"],
-    tested: ["neutral", "◦", "Tested"], replaced: ["neutral", "–", "Replaced"], used: ["good", "✓", "Used"],
-    parked: ["neutral", "■", "Parked"], open: ["info", "?", "Open"], "dead end": ["critical", "✕", "Dead end"],
-    ready: ["good", "✓", "Ready"], planned: ["neutral", "•", "Planned"],
-    "gate-running": ["info", "▶", "Gate running"], passed: ["good", "✓", "Passed"], "kept for time": ["good", "✓", "Kept for time"],
-    withdrawn: ["neutral", "–", "Withdrawn"], not_built: ["neutral", "•", "Not built"], measured: ["neutral", "◦", "Measured"],
+  const CHIP = {
+    proposed: ["neutral", "○", "proposed"], implemented: ["neutral", "◐", "implemented"], verifying: ["run", "▶", "verifying"],
+    verified: ["good", "✓", "verified"], parked: ["neutral", "■", "parked"], banned: ["crit", "⊘", "banned"],
+    queued: ["neutral", "•", "queued"], scoring: ["run", "▶", "scoring"], scored: ["good", "✓", "scored"], lost: ["crit", "✕", "lost"],
   };
-  function chip(state, label) {
-    const c = CHIPS[state] || ["neutral", "•", state || "—"];
-    return h("span", { class: "chip " + c[0] }, h("span", { class: "ico", "aria-hidden": "true", text: c[1] }), label || c[2]);
+  function chip(kind, icon, label) {
+    return h("span", { class: "chip " + kind }, h("span", { class: "ico", "aria-hidden": "true", text: icon }), label);
+  }
+  function stateChip(st) {
+    const c = CHIP[String(st || "").toLowerCase()] || ["neutral", "•", String(st || "—")];
+    return chip(c[0], c[1], c[2]);
   }
   function panel(title, sub) {
-    const p = h("section", { class: "panel" }, h("h2", { text: title }), sub ? h("p", { class: "sub", text: sub }) : null);
+    const p = h("section", { class: "panel" }, h("div", { class: "ph" }, h("h2", { text: title }), sub ? h("p", { class: "sub" }, sub) : null));
     for (let i = 2; i < arguments.length; i++) append(p, arguments[i]);
     return p;
   }
-  function table(heads, rows, cls) {
-    const t = h("table", { class: cls || null }, h("thead", null, h("tr", null, heads.map((x) => h("th", { class: x.num ? "num" : null, text: x.t || x })))));
-    const tb = h("tbody");
-    rows.forEach((r) => tb.append(r instanceof Node ? r : h("tr", null, r.map((c, i) => (c instanceof Node && c.tagName === "TD" ? c : h("td", { class: heads[i] && heads[i].num ? "num" : null }, c))))));
-    t.append(tb);
-    return h("div", { class: "tablewrap" }, t);
+  // a fraction shown as a bar: [n, total], {done, total}, a share 0..1, a percent, or "n/total"
+  function progOf(p) {
+    const mk = (a, b) => (isNum(a) && isNum(b) && b > 0 ? { done: a, total: b, f: Math.max(0, Math.min(1, a / b)) } : null);
+    if (Array.isArray(p)) return p.length >= 2 ? mk(toNum(p[0]), toNum(p[1])) : null;
+    if (p && typeof p === "object") return mk(toNum(p.done !== undefined ? p.done : p.n), toNum(p.total !== undefined ? p.total : p.of));
+    const x = toNum(p);
+    if (isNum(x)) return x >= 0 && x <= 1 ? { f: x } : x > 1 && x <= 100 ? { f: x / 100 } : null;
+    const m = typeof p === "string" ? /^\s*(\d+)\s*(?:\/|of)\s*(\d+)\s*$/.exec(p) : null;
+    return m ? mk(+m[1], +m[2]) : null;
   }
-  const methodState = (m) => (m.measured && m.measured.verdict) || m.state || "queued";
-  function sixSets(m) {
-    const sets = (m.measured && m.measured.sets) || [];
-    return sets.find((x) => /six sets/i.test(x.name || "")) || sets.find((x) => (x.n || 0) >= 2000) || null;
+  function progressBar(pg, label) {
+    const pc = Math.round(100 * pg.f);
+    return h("div", { class: "prog" },
+      h("div", { class: "track", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pc), "aria-label": label || "progress" },
+        h("span", { class: "fill", "data-w": pc })),
+      h("span", { class: "pl", text: (isNum(pg.done) ? fmtInt(pg.done) + " / " + fmtInt(pg.total) + " · " : "") + pc + "%" }));
+  }
+  // widths are set through the CSSOM (the CSP allows no inline style attribute)
+  function applyWidths(root) {
+    root.querySelectorAll("[data-w]").forEach((e) => { e.style.width = Math.max(0, Math.min(100, +e.getAttribute("data-w") || 0)) + "%"; });
+  }
+  // a card's forecast or screen: an object, or the card's own text "{time: +0.004, wins: +0.010}" (not JSON)
+  function kvParse(x) {
+    if (x && typeof x === "object" && !Array.isArray(x)) return x;
+    if (typeof x !== "string" || !x.trim()) return null;
+    const body = x.trim().replace(/^\{/, "").replace(/\}$/, ""), parts = [];
+    let depth = 0, cur = "";
+    for (const ch of body) {
+      if (ch === "[" || ch === "{") depth++;
+      else if (ch === "]" || ch === "}") depth--;
+      if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+    }
+    parts.push(cur);
+    const out = {};
+    let any = false;
+    parts.forEach((p) => {
+      const i = p.indexOf(":");
+      if (i <= 0) return;
+      const k = p.slice(0, i).trim().replace(/^["']|["']$/g, ""), v = p.slice(i + 1).trim().replace(/^["']|["']$/g, "");
+      out[k] = v === "null" || v === "" ? null : isNum(toNum(v)) ? toNum(v) : v;
+      any = true;
+    });
+    return any ? out : { text: x };
+  }
+  function fmtForecast(f) {
+    if (!f) return "";
+    if (f.text) return f.text;
+    const parts = Object.keys(f).filter((k) => f[k] !== null && f[k] !== undefined).map((k) => k + " " + (isNum(f[k]) ? signed3(f[k]) : txt(f[k])));
+    return parts.join(" · ");
+  }
+  function fmtScreen(sc) {
+    if (!sc) return "";
+    if (sc.text) return sc.text;
+    const d = toNum(sc.d), se = toNum(sc.se), n = toNum(sc.scenes);
+    if (!isNum(d)) return isNum(n) ? "not run yet (" + fmtInt(n) + " scenes planned)" : "not run yet";
+    return ["d " + signed3(d) + (isNum(se) ? " ± " + fix3(se) : ""), isNum(n) ? "on " + fmtInt(n) + " scenes" : "",
+      sc.outs !== null && sc.outs !== undefined ? "outs " + txt(sc.outs) : "", sc.verdict ? String(sc.verdict) : ""].filter(Boolean).join(" · ");
+  }
+  function kvList(pairs) {
+    const dl = h("dl", { class: "kv" });
+    pairs.forEach((p) => { if (p[1] !== null && p[1] !== undefined && p[1] !== "") dl.append(h("dt", { text: p[0] }), h("dd", { text: String(p[1]) })); });
+    return dl.childNodes.length ? dl : null;
   }
 
   // ------------------------------------------------------------------------------------------ rounds
   // binpick.rounds_data["<n>"] holds one round's facts (label, starts, ends, entry_deadline, checkpoints, goal, board,
-  // board_note, rule) and where its data lives: chart, versions and task are each the name of an existing field (of
-  // binpick, else of the state) or the data itself. A future round only adds an entry. Rounds 1 and 2 also work
-  // without one, from the fields they have always used.
-  const ROUND_DEFAULTS = {
-    1: { chart: "scores", versions: "scores",
-      rule: "One method at a time against the best version on 6,000 scenes; kept only if gained − lost is at least 2·√(gained + lost). Click a row for the details." },
-    2: { chart: "progress", versions: "levels2", task: "task2",
-      rule: "One method at a time against the base on the same pile scenes; kept only if the mean scene-score gain is at least twice its standard error. Click a row for the details." },
-  };
+  // board_note) and where its data lives: chart and versions are each the name of an existing field (of binpick, else
+  // of the state) or the data itself.
+  const ROUND_DEFAULTS = { 1: { chart: "scores", versions: "scores" }, 2: { chart: "progress", versions: "levels2" } };
   function field(v) {
     if (typeof v !== "string") return v === undefined ? null : v;
-    const bp = STATE.binpick || {};
-    return bp[v] !== undefined ? bp[v] : STATE[v] !== undefined ? STATE[v] : null;
+    const bp = BP();
+    return bp[v] !== undefined ? bp[v] : STATE && STATE[v] !== undefined ? STATE[v] : null;
   }
-  function roundInfo(n) {
-    const bp = STATE.binpick || {}, d = Object.assign({}, ROUND_DEFAULTS[n] || {}, (bp.rounds_data || {})[String(n)] || {});
-    // the running round's dates come from the live feed (the organisers' API) when it has them
-    const cur = roundNow(), live = n === cur ? (V2().round || {}) : {};
-    const ends = live.ends || d.ends || (n === cur ? bp.round_ends : null) || null, te = Date.parse(ends);
-    const status = d.status || (n < cur ? "closed" : n > cur ? "next" : isFinite(te) && te < Date.now() ? "deciding" : "running");
-    return { n, d, label: d.label || "Round " + n, status, starts: live.starts || d.starts || null, ends,
-      deadline: d.entry_deadline || null, chart: field(d.chart), versions: field(d.versions) || [], task: field(d.task) };
+  function liveRound() {
+    const n = parseInt((V2().round || {}).n, 10);
+    return n > 0 ? n : parseInt(BP().round, 10) || 1;
   }
   function roundNums() {
-    const bp = STATE.binpick || {}, set = new Set([1, roundNow()]);
-    Object.keys(bp.rounds_data || {}).forEach((k) => { const n = parseInt(k, 10); if (n > 0) set.add(n); });
-    if (bp.progress || (bp.levels2 || []).length) set.add(2);
+    const set = new Set([liveRound()]);
+    Object.keys(obj(BP().rounds_data)).forEach((k) => { const n = parseInt(k, 10); if (n > 0) set.add(n); });
     return Array.from(set).sort((a, b) => a - b);
   }
-  const selRound = () => (roundNums().indexOf(UI.round) >= 0 ? UI.round : roundNow());
+  const selRound = () => (roundNums().indexOf(UI.round) >= 0 ? UI.round : liveRound());
+  // the loop's champion belongs to one round (champion.round; the running round when it does not say)
+  function champRound() { const n = parseInt(obj(LOOP().champion).round, 10); return n > 0 ? n : liveRound(); }
+  const isChampRound = (r) => !!SIG && !!LOOP().champion && r.n === champRound();
+  function roundInfo(n) {
+    const d = Object.assign({}, ROUND_DEFAULTS[n] || {}, obj(obj(BP().rounds_data)[String(n)]));
+    const cur = liveRound(), live = n === cur ? obj(V2().round) : {};
+    const starts = tms(live.starts || d.starts), ends = tms(live.ends || d.ends || (n === cur ? BP().round_ends : null));
+    const status = d.status || (n < cur ? "closed" : n > cur ? "next" : isFinite(ends) && ends <= now() ? "deciding" : "running");
+    return { n, d, label: d.label || "Round " + n, status, starts, ends, deadline: tms(d.entry_deadline) };
+  }
   const ROUND_WORD = { closed: "closed", running: "running", deciding: "being decided", next: "next" };
-  // One row above everything it scopes: the KPIs, the score chart, the versions, the ideas, the methods and the board.
-  function roundBar() {
+  function nextBoundary() {
+    const t = now(), xs = [];
+    roundNums().forEach((n) => { const r = roundInfo(n); [r.starts, r.ends].forEach((x) => { if (isFinite(x) && x > t) xs.push(x); }); });
+    return xs.length ? Math.min.apply(null, xs) : null;
+  }
+  const team = (image) => String(image || "").replace(/^ghcr\.io\//, "").split("@")[0].split("/")[0];
+  // A round's best entries as {uid, score, team}: the live list when it is that round's (the round before: the list
+  // still in its final check), else the board recorded in rounds_data, else the newest point of the board's history.
+  function boardOf(r) {
+    const v = V2(), tr = parseInt(v.top_round, 10) || liveRound();
+    const live = (t) => ({ uid: t[0], score: toNum(t[1]), scenes: t[2], team: team(t[4]), image: String(t[4] || "") });
+    if (tr === r.n && arr(v.top).length) return { rows: v.top.filter(Array.isArray).map(live), src: "live" };
+    if (tr === r.n + 1 && arr(v.top_prev).length) return { rows: v.top_prev.filter(Array.isArray).map(live), src: "final check" };
+    const rec = arr(r.d.board).filter((b) => b && typeof b === "object");
+    if (rec.length) return { rows: rec.map((b) => ({ uid: b.uid, score: toNum(b.score), team: b.who || b.team || "" })), src: "recorded" };
+    const hist = arr(LOOP().board_history).filter((p) => p && parseInt(p.round, 10) === r.n);
+    if (hist.length) {
+      const p = hist[hist.length - 1];
+      return { rows: arr(p.top).filter(Boolean).map((e) => ({ uid: e.uid, score: toNum(e.score), team: e.team || "" })), src: "history", at: tms(p.at) };
+    }
+    return { rows: [], src: null };
+  }
+  // Our score in a round: the champion in its round; elsewhere the round's last measured version.
+  function oursOf(r) {
+    if (isChampRound(r)) {
+      const c = obj(LOOP().champion), nb = obj(c.numbers), sc = toNum(nb.score);
+      return isNum(sc) ? { kind: "champ", score: sc, se: toNum(nb.se), p: toNum(nb.p_rank), c } : { kind: "wait", text: c.state || "no champion yet" };
+    }
+    const vs = arr(field(r.d.versions)), last = vs.length ? vs[vs.length - 1] : null;
+    if (last && isNum(toNum(last.score))) return { kind: "version", score: toNum(last.score), name: last.name, picks: toNum(last.picks) };
+    if (last && isNum(last.solved) && isNum(last.of) && last.of > 0) return { kind: "share", score: last.solved / last.of, name: last.name, solved: last.solved, of: last.of };
+    const ch = obj(field(r.d.chart)), pts = arr(ch.ours).filter((p) => p && isNum(toNum(p.score)) && isFinite(tms(p.t)));
+    if (pts.length) { const p = pts.sort((a, b) => tms(a.t) - tms(b.t))[pts.length - 1]; return { kind: "version", score: toNum(p.score), name: p.name }; }
+    return { kind: "none" };
+  }
+  // The goal: in the champion's round the bar (the live bar, else the champion's, else its provisional one), the target
+  // and the long run; elsewhere what rounds_data holds (goal, checkpoints).
+  function goalOf(r) {
+    const liveBar = r.n === liveRound() ? toNum(V2().bar) : NaN, c = obj(LOOP().champion);
+    if (isChampRound(r) && c.goal && typeof c.goal === "object") {
+      const g = c.goal, gb = toNum(g.bar), gp = toNum(g.bar_provisional), lr = toNum(g.long_run);
+      return { kind: "champ", bar: isNum(liveBar) ? liveBar : isNum(gb) ? gb : gp, prov: !isNum(liveBar) && !isNum(gb) && isNum(gp),
+        target: toNum(g.target), longRun: isNum(lr) ? lr : 0.85, note: g.note ? String(g.note) : "" };
+    }
+    const ch = field(r.d.chart), share = Array.isArray(ch), co = share ? {} : obj(ch);
+    const goal = isNum(toNum(r.d.goal)) ? toNum(r.d.goal) : toNum(co.goal);
+    const cps = arr(r.d.checkpoints || co.checkpoints).map(toNum).filter(isNum);
+    return { kind: "record", bar: isNum(liveBar) ? liveBar : toNum(r.d.bar), goal, cps, share };
+  }
+
+  // ------------------------------------------------------------------------------------------ 1. round tabs
+  function roundTabs() {
     const sel = selRound();
-    return h("div", { class: "roundbar", role: "group", "aria-label": "The round every tab shows" },
+    return h("div", { class: "roundtabs", role: "group", "aria-label": "The round shown in the numbers and the chart" },
       roundNums().map((n) => {
         const r = roundInfo(n);
-        return h("button", { type: "button", class: "seg", "aria-pressed": n === sel ? "true" : "false", onclick: () => { UI.round = n; UI.filter = "all"; render(); } },
-          r.label, h("span", { class: "st", text: " · " + (ROUND_WORD[r.status] || r.status) }));
+        return h("button", { type: "button", class: "rtab", "aria-pressed": n === sel ? "true" : "false", onclick: () => { UI.round = n; render(); } },
+          h("span", { class: "rl", text: r.label }), h("span", { class: "rs " + r.status, text: ROUND_WORD[r.status] || r.status }));
       }));
   }
-  // The best entries of a round as {uid, score, scenes, block, who}: the live list when it is that round's (for the
-  // round before, the list still in its final check), else the board recorded in rounds_data. A live list without
-  // top_round is round 1's.
-  function boardOf(r) {
-    const v = V2(), tr = v.top_round === undefined || v.top_round === null ? 1 : v.top_round;
-    const live = (t) => ({ uid: t[0], score: t[1], scenes: t[2], block: t[3], who: owner(t[4]) });
-    if (tr === r.n && (v.top || []).length) return { rows: v.top.map(live), src: "live" };
-    if (tr === r.n + 1 && (v.top_prev || []).length) return { rows: v.top_prev.map(live), src: "final check" };
-    return { rows: (r.d.board || []).map((b) => ({ uid: b.uid, score: b.score, scenes: b.scenes, block: b.block, who: b.who || "" })), src: "recorded" };
-  }
-  const chartKind = (c) => (Array.isArray(c) ? "solved" : c && typeof c === "object" && (c.ours || c.first) ? "score" : null);
-  const chartObj = (r) => (r.chart && !Array.isArray(r.chart) ? r.chart : {});
-  // the round's goal and checkpoints win over the chart's own (older data kept a goal band [lo, hi] in the chart)
-  const goalOf = (r) => (isNum(r.d.goal) ? r.d.goal : chartObj(r).goal);
-  const checkpointsOf = (r) => (r.d.checkpoints || chartObj(r).checkpoints || []).filter(isNum);
 
-  // ------------------------------------------------------------------------------------------ header and KPIs
-  function renderStatus() {
-    const box = $("#status");
-    if (!box) return;
-    if (!RAW) { box.replaceChildren(); return; }
-    const t = SIG ? Date.parse(SIG.generated) : NaN, age = (Date.now() - t) / 1000;
-    const cls = !SIG ? "down" : age < 240 && SIG_SRC === "live" ? "live" : age < 900 ? "late" : "down";
-    const txt = !SIG ? "live feed: " + (SIG_ERR || "loading…") : "live feed " + ago(SIG.generated) + (SIG_SRC === "live" ? "" : " (delayed copy)");
-    box.replaceChildren(h("span", { class: "dot " + cls, "aria-hidden": "true" }), txt);
-    $("#updated").textContent = STATE ? "lab state " + ago(STATE.generated) : "";
+  // ------------------------------------------------------------------------------------------ 2. the round's numbers
+  const ORD = ["1st", "2nd", "3rd"];
+  function statCard(cls, key, label) {
+    const c = h("div", { class: "card stat " + (cls || "") }, h("div", { class: "k" }, key ? h("span", { class: "lk " + key, "aria-hidden": "true" }) : null, label));
+    for (let i = 3; i < arguments.length; i++) append(c, arguments[i]);
+    return c;
   }
-  function kpi(label, value, detail, accent) {
-    return h("div", { class: "kpi" + (accent ? " accent" : "") }, h("div", { class: "k", text: label }), h("div", { class: "v", text: value }), h("div", { class: "d", text: detail || "" }));
-  }
-  function renderKpis() {
-    const r = roundInfo(selRound()), bp = STATE.binpick || {}, en = (STATE.pipeline || {}).entry || {};
-    const board = boardOf(r).rows, lead = board[0], third = board[2];
-    const vs = Array.isArray(r.versions) ? r.versions : [], last = vs.length ? vs[vs.length - 1] : null;
-    const leader = kpi("Leader", lead ? score3(lead.score) : "—", lead ? (lead.who || "—") + (lead.uid ? " · UID " + lead.uid : "") : "no entry in round " + r.n + " yet");
-    const thirdK = kpi("Third place", third ? score3(third.score) : "—", third ? (r.status === "closed" ? "the last paid place" : "a place needs more than this") : "still open");
-    const dayOf = (iso) => new Date(Date.parse(iso)).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    const timeOf = (iso) => new Date(Date.parse(iso)).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    const timeK = r.status === "closed" ? kpi("Round " + r.n + " ended", r.ends ? dayOf(r.ends) : "—", r.ends ? timeOf(r.ends) + " · closed" : "closed")
-      : r.status === "next" ? kpi("Round " + r.n + " starts", r.starts ? dayOf(r.starts) : "—", r.starts ? timeOf(r.starts) + " · in " + until(r.starts) : "not announced yet")
-        : kpi("Round " + r.n + " ends in", until(r.ends), r.ends ? when(r.ends) : "");
-    const entry = kpi("Our entry", en.uid ? "UID " + en.uid : "—", en.fee_paid ? "fee paid" : "registered · not entered · fee " + (en.fee_tao || 0.1) + " TAO");
-    if (last && isNum(last.solved) && last.of) {
-      return h("div", { class: "kpis" },
-        kpi("Our best version", pct1(last.solved / last.of), last.name + " · " + last.solved + " of " + last.of + " fresh scenes", true),
-        kpi("Goal", pct1(isNum(r.d.goal) ? r.d.goal : bp.goal), "every scene solved"), leader, thirdK, timeK, entry);
+  function scoreCard(r) {
+    const o = oursOf(r);
+    if (o.kind === "champ") {
+      const base = o.c.base ? "base: " + txt(o.c.base) : "";
+      return statCard("ours", "ours", "Our score (the loop's champion)",
+        h("div", { class: "v" }, score3(o.score), isNum(o.se) ? h("span", { class: "pm", text: " ± " + fix3(o.se) }) : null),
+        h("div", { class: "d" }, "P(rank) ", h("strong", { text: pct0(o.p) }), o.c.updated ? [" · updated ", agoEl(tms(o.c.updated))] : null),
+        base ? h("div", { class: "d2 clamp2", text: base, title: base }) : null);
     }
-    const goal = goalOf(r), cps = checkpointsOf(r), has = last && isNum(last.score);
-    return h("div", { class: "kpis" },
-      kpi("Our round-" + r.n + " score", has ? score3(last.score) : "—", has ? last.name + (isNum(last.picks) ? " · mean of " + fmtInt(last.picks) + " picks" : "") : (r.n === roundNow() && bp.r2_status) || "not measured yet", true),
-      kpi("Goal", isNum(goal) ? goal.toFixed(2) : "Top 3", isNum(goal) ? (cps.length ? "checkpoints " + cps.map((x) => x.toFixed(2)).join(" · ") : "mean pick score") : "of round " + r.n),
-      leader, thirdK, timeK, entry);
+    if (o.kind === "wait") return statCard("ours", "ours", "Our score (the loop's champion)", h("div", { class: "v", text: "—" }), h("div", { class: "d2 clamp3", text: o.text, title: o.text }));
+    if (o.kind === "version" || o.kind === "share") {
+      const what = o.kind === "share" ? fmtInt(o.solved) + " of " + fmtInt(o.of) + " fresh scenes (" + pct1(o.score) + ")" : isNum(o.picks) ? "mean of " + fmtInt(o.picks) + " picks" : "";
+      return statCard("ours", "ours", "Our score",
+        h("div", { class: "v", text: score3(o.score) }),
+        h("div", { class: "d" }, h("strong", { text: o.name || "our version" }), what ? " · " + what : ""),
+        h("div", { class: "d2", text: "our last measured version in this round" + (SIG && LOOP().champion && r.status !== "closed" ? "; the loop's champion is for round " + champRound() : "") }));
+    }
+    return statCard("ours", "ours", "Our score", h("div", { class: "v", text: "—" }), h("div", { class: "d2", text: "nothing measured in this round" }));
+  }
+  function goalCard(r) {
+    const g = goalOf(r);
+    const row = (key, label, value, extra) => h("div", { class: "grow" }, h("span", { class: "lk " + key, "aria-hidden": "true" }), h("span", { class: "gl", text: label }), h("span", { class: "gv" }, value, extra || null));
+    if (g.kind === "champ") {
+      return statCard("goal", null, "The goal",
+        h("div", { class: "grows" },
+          row("ref-bar", "bar", isNum(g.bar) ? score3(g.bar) : "none yet", g.prov ? h("span", { class: "tagnote", text: "provisional" }) : null),
+          row("ref-target", "target", isNum(g.target) ? score3(g.target) : h("span", { class: "muted", text: "not set yet" })),
+          row("ref-long", "long run", fix2(g.longRun))),
+        g.note ? h("div", { class: "d2 clamp3", text: g.note, title: g.note }) : null);
+    }
+    const goalText = !isNum(g.goal) ? "—" : g.share ? score3(g.goal) : fix2(g.goal);
+    return statCard("goal", null, "The goal",
+      h("div", { class: "grows" },
+        row("ref-goal", "goal", goalText),
+        g.cps.length ? row("ref-cp", "checkpoints", g.cps.map(fix2).join(" · ")) : null,
+        row("ref-bar", "bar", isNum(g.bar) ? score3(g.bar) : h("span", { class: "muted", text: r.n === liveRound() ? "none this round" : "none recorded" }))),
+      h("div", { class: "d2", text: "as recorded for " + r.label.toLowerCase() + (g.share && g.goal >= 1 ? " · the goal: every scene solved" : "") }));
+  }
+  function topCard(r) {
+    const label = r.status === "closed" ? "The final top 3" : "The top 3 now";
+    if (r.status === "next") return statCard("top", null, label, h("div", { class: "empty small", text: "No entries yet: the round has not started." }));
+    const b = boardOf(r), rows = b.rows.slice(0, 3);
+    if (!rows.length) return statCard("top", null, label, h("div", { class: "empty small", text: "No entries yet." }));
+    const src = b.src === "live" ? ["live board · read ", agoEl(tms(V2().api_at || (SIG && SIG.generated)))]
+      : b.src === "final check" ? "the organisers' list for the round before" : b.src === "recorded" ? "as recorded when the round closed"
+        : b.src === "history" ? ["last change ", agoEl(b.at)] : "";
+    return statCard("top", null, label,
+      h("ol", { class: "trows" }, rows.map((e, i) => h("li", { class: "trow" },
+        h("span", { class: "lk r" + (i + 1), "aria-hidden": "true" }), h("span", { class: "rk", text: ORD[i] }),
+        h("span", { class: "tm", title: e.image || null }, h("strong", { text: e.team || "—" }), e.uid !== undefined && e.uid !== null ? h("span", { class: "uid", text: " uid " + e.uid }) : null),
+        h("span", { class: "sc", text: score3(e.score) })))),
+      h("div", { class: "d2" }, src));
+  }
+  function timeCard(r) {
+    const dl = isFinite(r.deadline) && r.deadline > now() ? h("div", { class: "d2" }, "entry deadline " + fmtWhen(r.deadline) + " (in ", cdEl(r.deadline), ")") : null;
+    if (r.status === "running") {
+      return statCard("time", null, r.label + " ends in", h("div", { class: "v cd" }, cdEl(r.ends)), h("div", { class: "d", text: isFinite(r.ends) ? "ends " + fmtWhen(r.ends) + " CET" : "end not announced" }), dl);
+    }
+    if (r.status === "next") {
+      const span = isFinite(r.starts) && r.starts > now() ? cdEl(r.starts) : "starting";
+      return statCard("time", null, r.label + " starts in", h("div", { class: "v cd" }, span),
+        h("div", { class: "d", text: (isFinite(r.starts) ? fmtWhen(r.starts) : "start not announced") + " → " + (isFinite(r.ends) ? fmtWhen(r.ends) + " CET" : "end not announced") }), dl);
+    }
+    if (r.status === "deciding") return statCard("time", null, r.label, h("div", { class: "v", text: "Ended" }), h("div", { class: "d", text: "being decided since " + fmtWhen(r.ends) + " CET" }));
+    return statCard("time", null, r.label + " ended", h("div", { class: "v", text: isFinite(r.ends) ? fmtDay(r.ends) : "—" }),
+      h("div", { class: "d", text: isFinite(r.ends) ? fmtWhen(r.ends) + " CET · closed" : "closed" }));
+  }
+  function headerCards(r) {
+    return h("section", { class: "cards4", "aria-label": r.label + ": the numbers" }, scoreCard(r), goalCard(r), topCard(r), timeCard(r));
   }
 
-  // ------------------------------------------------------------------------------------------ overview
-  function renderPipeline() {
-    const pl = STATE.pipeline || {}, stages = pl.stages || [];
-    const idx = stages.findIndex((x) => x.id === pl.stage);
-    const running = ((STATE.binpick || {}).methods || []).filter((m) => methodState(m) === "running");
-    return panel("Pipeline: cycle " + (pl.cycle || "—"), pl.rule_line || ("Best version " + (pl.best || "—") + ". One method at a time: kept only if it gains at least twice its noise on 6,000 scenes."),
-      h("ol", { class: "stages" }, stages.map((st, i) => h("li", { class: "stage" + (i < idx ? " done" : i === idx ? " now" : ""), title: st.what || "" },
-        h("div", { class: "n", text: st.name }), h("div", { class: "w", text: st.who || "" })))),
-      h("div", { class: "note", text: pl.note || "" }),
-      running.length ? h("div", { class: "note" }, "Running now: ", running.map((m) => m.id).join(", ")) : null);
+  // ------------------------------------------------------------------------------------------ 3. live steps
+  function stepCard(x, st) {
+    if (!st || typeof st !== "object") {
+      return h("article", { class: "card step s-" + x.cls }, h("div", { class: "sh" }, whoTag(x.id)), h("div", { class: "std", text: SIG ? "no status yet" : "waiting for the live feed" }));
+    }
+    const upd = tms(st.updated), since = tms(st.since), stale = isFinite(upd) && now() - upd > CONF.staleMs, pg = progOf(st.progress);
+    const item = st.item && st.item !== "-" ? String(st.item) : "";
+    return h("article", { class: "card step s-" + x.cls + (stale ? " is-stale" : ""), "data-stale-at": isFinite(upd) ? upd : null },
+      h("div", { class: "sh" }, whoTag(x.id),
+        h("span", { class: "badge stale", hidden: !stale, title: "no update for more than 30 minutes" }, h("span", { class: "ico", "aria-hidden": "true", text: "!" }), "stale")),
+      h("div", { class: "stp", text: st.step || "unknown step" }),
+      st.detail ? h("div", { class: "std", text: String(st.detail) }) : null,
+      item ? h("div", { class: "sti" }, h("span", { class: "mono tag", text: item })) : null,
+      pg ? progressBar(pg, x.name + ": progress") : null,
+      h("div", { class: "stt" }, "since ", agoEl(since), " · updated ", agoEl(upd)));
   }
-  // The live cards alone: shown while binpick.machines_rank is missing.
-  function liveMachines(ms, list) {
-    if (!list.length) return panel("Computers", "Eight machines: three with 32 cores, three with 38, one with 47, one with 4", h("div", { class: "empty", text: "No machine status yet." }));
-    return panel("Computers", "Eight machines: three with 32 cores, three with 38, one with 47, one with 4 · checked " + ago(ms.at),
-      h("div", { class: "grid three" }, list.map((m) => {
-        if (!m.reachable) return h("div", { class: "machine" }, h("div", { class: "name", text: m.name }), h("div", { class: "role", text: m.role || "" }), chip("invalid", "Not reachable"));
-        const busy = Math.round(100 * (m.busy || 0));
-        return h("div", { class: "machine" },
-          h("div", { class: "name" }, m.name, " ", busy >= 15 ? chip("running", "Working") : chip("neutral", "Idle")),
-          h("div", { class: "role", text: m.role || "" }),
-          h("div", { class: "meter", role: "img", "aria-label": "Load " + busy + " percent" }, h("span", { style: null, "data-w": busy })),
-          h("div", { class: "row" }, h("span", { text: "load " + busy + "% of " + m.cores + " cores" }), h("span", { text: (m.mem_used_gb || 0) + " / " + Math.round(m.mem_total_gb || 0) + " GB" })),
-          h("div", { class: "doing", text: m.doing || "idle" }));
-      })));
+  function stepStrip() {
+    const L = LOOP(), ss = obj(L.sessions);
+    const sub = !SIG ? "Waiting for the live feed." : L.error ? "The loop's feed failed (" + L.error + ")." : ["Each session's current step · loop read ", agoEl(tms(L.updated))];
+    return panel("Live steps", sub, h("div", { class: "steps" }, SESS.map((x) => stepCard(x, ss[x.id]))));
   }
-  // Session A's speed ranking (binpick.machines_rank, shown in its order) joined by name with each machine's live
-  // status from the watcher (load, what runs now). The load is taken against the ranking's usable cores when it
-  // names them (the pod shows 104 threads but may use 51).
-  function renderMachines() {
-    const ms = V2().machines || {}, list = ms.machines || [], bp = STATE.binpick || {}, rank = bp.machines_rank;
-    if (!Array.isArray(rank) || !rank.length) return liveMachines(ms, list);
-    const norm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
-    const live = {}, seen = {};
-    list.forEach((m) => { live[norm(m.name)] = m; });
-    const fast = Math.max.apply(null, rank.map((m) => (isNum(m.scenes_per_h) ? m.scenes_per_h : 0)).concat([1e-9]));
-    const td = (label, content, cls) => h("td", { "data-label": label, class: cls || null }, content);
-    const nowCell = (m, lv) => {
-      if (!lv) return h("span", { class: "meta", text: list.length ? "not in the live status" : "no live status yet" });
-      if (!lv.reachable) return chip("invalid", "Not reachable");
-      const n = parseInt(m.cores, 10), cores = n > 0 ? n : lv.cores, load = Array.isArray(lv.load) ? lv.load[0] : null;
-      const busy = Math.round(100 * Math.min(1, isNum(load) && cores ? load / cores : lv.busy || 0));
-      return h("div", { class: "now" },
-        h("div", { class: "doing" }, busy >= 15 ? chip("running", "Working") : chip("neutral", "Idle"), /^\s*idle\s*$/i.test(lv.doing || "idle") ? null : " " + lv.doing),
-        h("div", { class: "loadrow" }, h("div", { class: "meter", role: "img", "aria-label": "Load " + busy + " percent" }, h("span", { "data-w": busy })),
-          h("span", { class: "meta", text: busy + "% of " + cores + " cores" })));
-    };
-    let pos = 0;
-    const rows = rank.map((m) => {
-      const k = norm(m.name), lv = live[k], measured = isNum(m.scenes_per_h);
-      seen[k] = true;
-      const hw = [m.cores ? "cores " + m.cores : null, isNum(m.mem_gb) ? fmtInt(m.mem_gb) + " GB" : null, m.docker === true ? "Docker" : m.docker === false ? "no Docker" : null].filter(Boolean).join(" · ");
-      return h("tr", null,
-        td("Rank", measured ? String(++pos) : "—", "num"),
-        td("Machine", [h("strong", { text: m.name || "—" }), m.host ? h("span", { class: "sub2", text: m.host }) : null]),
-        td("Hardware", [m.cpu || "—", hw ? h("span", { class: "sub2", text: hw }) : null]),
-        td("Scenes / h", measured ? h("span", { class: "speed" }, h("span", { class: "track" }, h("span", { class: "sbar", "data-w": Math.round((100 * m.scenes_per_h) / fast) })), h("span", { text: m.scenes_per_h.toFixed(1) }))
-          : h("span", { class: "meta", text: "not measured" }), "num"),
-        td("s / pick", isNum(m.s_per_pick) ? m.s_per_pick.toFixed(1) : "—", "num"),
-        td("Role", m.role || "—"),
-        td("Now", nowCell(m, lv)));
-    });
-    list.filter((m) => !seen[norm(m.name)]).forEach((m) => rows.push(h("tr", null, td("Rank", "—", "num"), td("Machine", h("strong", { text: m.name || "—" })),
-      td("Hardware", h("span", { class: "meta", text: "not in the ranking" })), td("Scenes / h", "—", "num"), td("s / pick", "—", "num"), td("Role", m.role || "—"), td("Now", nowCell({}, m)))));
-    return panel("Computers: speed ranking and current jobs", "Session A's ranking (1 first), joined with each machine's live status" + (ms.at ? " · checked " + ago(ms.at) : " · no live status yet"),
-      table([{ t: "#", num: true }, "Machine", "Hardware", { t: "Scenes / h", num: true }, { t: "s / pick", num: true }, "Role", "Now (live)"], rows, "stack ranked"),
-      bp.machines_rank_note ? h("p", { class: "note", text: bp.machines_rank_note }) : null);
-  }
-  function applyMeters(root) { root.querySelectorAll("[data-w]").forEach((e) => { e.style.width = Math.max(1, Math.min(100, +e.getAttribute("data-w") || 0)) + "%"; }); }
 
-  // ------------------------------------------------------------------------------------------ charts
-  // One chart form for every round: a recessive grid, reference lines labelled in the right margin, our series in the
-  // accent and the board in neutral inks, selective value labels, a crosshair that snaps to the nearest measurement
-  // with one tooltip listing every series there (keyboard: arrow keys), and the numbers again in a table view. Drawn
-  // once the panel is in the page, at the box's own width, so text is never scaled (redrawn on resize).
-  function lineChart(cfg) {
+  // ------------------------------------------------------------------------------------------ 4. pipeline board
+  const ideasText = (x) => (Array.isArray(x) ? x.map(String).join(", ") : x === null || x === undefined ? "" : String(x));
+  const idsOf = (x) => (Array.isArray(x) ? x.map(String) : typeof x === "string" && x.trim() ? x.split(/\s*,\s*/) : []);
+  // ids side by side, each kept whole ("I-0006" never breaks at its hyphen)
+  function idList(list, cls) {
+    const out = h("div", { class: "ids " + (cls || "") });
+    list.forEach((x, i) => { if (i) out.append(" · "); out.append(h("span", { class: "id", text: x })); });
+    return out;
+  }
+  function ideaCard(it, withState) {
+    const key = "idea:" + (it.id || it.title), f = fmtForecast(kvParse(it.forecast)), sc = fmtScreen(kvParse(it.screen));
+    return h("details", { class: "icard " + sClass(it.author), open: !!UI.open[key], ontoggle: (ev) => { UI.open[key] = ev.currentTarget.open; } },
+      h("summary", null,
+        h("span", { class: "ctop" }, h("span", { class: "mono cid", text: it.id || "—" }), it.lane ? h("span", { class: "lane", text: String(it.lane) }) : null,
+          withState ? stateChip(it.state) : null),
+        h("span", { class: "ctitle", text: it.title || "(no title)" }),
+        h("span", { class: "cby" }, whoTag(it.author))),
+      h("div", { class: "cbody" },
+        it.summary ? h("p", { text: String(it.summary) }) : null,
+        kvList([["Pool", it.pool ? txt(it.pool) : ""], ["Forecast", f], ["Screen", sc], ["Card", it.path ? String(it.path) : ""]])));
+  }
+  // Claude A builds a cycle's bundles; Claude B scores them
+  function bundleCard(b) {
+    const st = String(b.state || ""), scoring = /scor/i.test(st) && !/scored/i.test(st), pg = progOf(b.progress), ideas = idsOf(b.ideas);
+    return h("article", { class: "ccard s-ca" },
+      h("div", { class: "ctop" }, h("span", { class: "mono cid", text: b.cycle !== undefined && b.cycle !== null ? String(b.cycle) : "—" }), stateChip(st)),
+      h("div", { class: "ctitle", text: fmtInt(toNum(b.n_bundles)) + " bundles" + (ideas.length ? " over " + ideas.length + " ideas" : "") }),
+      ideas.length ? idList(ideas, "cmeta mono") : null,
+      pg ? h("div", { class: "s-cb" }, progressBar(pg, "Claude B: scoring progress")) : null,
+      h("div", { class: "cby" }, whoTag("claude-a"), scoring || /scored/i.test(st) ? whoTag("claude-b", scoring ? "Claude B scoring" : "Claude B scored") : null));
+  }
+  function successCard(e, i) {
+    const t = tms(e.at), d = toNum(e.d), p = toNum(e.p_rank);
+    return h("article", { class: "ccard s-ca" + (i === 0 ? " champ" : "") },
+      h("div", { class: "ctop" }, e.cycle !== undefined && e.cycle !== null ? h("span", { class: "mono cid", text: String(e.cycle) }) : null,
+        i === 0 ? chip("good", "★", "champion") : null),
+      h("div", { class: "cscore" }, h("strong", { text: score3(toNum(e.score)) }), isNum(toNum(e.se)) ? h("span", { class: "pm", text: " ± " + fix3(toNum(e.se)) }) : null),
+      isNum(d) || isNum(p) ? h("div", { class: "cmeta", text: [isNum(d) ? "d " + signed3(d) : "", isNum(p) ? "P(rank) " + pct0(p) : ""].filter(Boolean).join(" · ") }) : null,
+      idsOf(e.ideas).length ? idList(idsOf(e.ideas), "cmeta mono") : null,
+      h("div", { class: "cmeta" }, isFinite(t) ? [fmtWhen(t), " · ", agoEl(t)] : null),
+      h("div", { class: "cby" }, whoTag("claude-a")));
+  }
+  function lostCard(x) {
+    const d = toNum(x.d), se = toNum(x.se);
+    return h("article", { class: "ccard s-ca lost" },
+      h("div", { class: "ctop" }, h("span", { class: "mono cid", text: x.cycle !== undefined && x.cycle !== null ? String(x.cycle) : "—" }), chip("crit", "✕", "lost")),
+      Array.isArray(x.bundle) ? idList(x.bundle.map(String), "ctitle mono") : x.bundle !== undefined && x.bundle !== null ? h("div", { class: "ctitle mono", text: txt(x.bundle) }) : null,
+      h("div", { class: "cscore" }, h("strong", { text: score3(toNum(x.score)) })),
+      h("div", { class: "cmeta", text: [isNum(d) ? "d " + signed3(d) + (isNum(se) ? " ± " + fix3(se) : "") : "",
+        x.on !== undefined && x.on !== null && x.on !== "" ? "on " + txt(x.on) : ""].filter(Boolean).join(" · ") }),
+      h("div", { class: "cby" }, whoTag("claude-a")));
+  }
+  function column(title, list, cardFn, emptyText, extra) {
+    const key = "col:" + title, all = !!UI.open[key], n = list.length, shown = all ? list : list.slice(0, CONF.cardsShown);
+    return h("section", { class: "col", "aria-label": title + ": " + n },
+      h("header", { class: "colh" }, h("h3", { text: title }), h("span", { class: "count", text: String(n) })),
+      n ? h("div", { class: "cards" }, shown.map(cardFn)) : h("div", { class: "cempty", text: emptyText }),
+      n > CONF.cardsShown ? h("button", { type: "button", class: "linkbtn more", text: all ? "Show fewer" : "Show all " + n, onclick: () => { UI.open[key] = !all; render(); } }) : null,
+      extra || null);
+  }
+  function pipelineBoard() {
+    const L = LOOP(), V = obj(L.views);
+    if (!SIG) return panel("Pipeline", "Waiting for the live feed.");
+    if (L.error) return panel("Pipeline", "The loop's feed failed (" + L.error + ").");
+    const parked = arr(V.parked_ideas);
+    const parkedEl = parked.length
+      ? h("details", { class: "parked", open: !!UI.open.parked, ontoggle: (ev) => { UI.open.parked = ev.currentTarget.open; } },
+        h("summary", { text: parked.length + " parked" }),
+        h("ul", null, parked.map((it) => h("li", null, h("span", { class: "mono", text: (it.id || "—") + " " }), it.title || ""))))
+      : h("div", { class: "parked", text: "0 parked" });
+    const success = arr(V.success).filter(Boolean).slice().sort((a, b) => (tms(b.at) || 0) - (tms(a.at) || 0));
+    return panel("Pipeline", h("span", { class: "legendline" }, "Cards in their author's colour: ", whoTag("claude-a"), " ", whoTag("codex-a"),
+      " · bundles and the success list belong to Claude A, scoring to ", whoTag("claude-b")),
+      h("div", { class: "board" },
+        column("Idea queue", arr(V.idea_queue).filter(Boolean), (it) => ideaCard(it, true), "No ideas waiting", parkedEl),
+        column("Cycle queue", arr(V.cycle_queue).filter(Boolean), (it) => ideaCard(it, false), "No verified idea waits for a cycle"),
+        column("Bundle queue", arr(V.bundle_queue).filter(Boolean), bundleCard, "No cycle queued"),
+        column("Success", success, successCard, "No champion yet"),
+        column("Banned ideas", arr(V.banned_ideas).filter(Boolean).slice().reverse(), (it) => ideaCard(it, false), "None banned"),
+        column("Banned bundles", arr(V.banned_bundles).filter(Boolean).slice().reverse(), lostCard, "None banned")));
+  }
+
+  // ------------------------------------------------------------------------------------------ 5. machines
+  function sessionPills(by) {
+    const b = obj(by);
+    return h("span", { class: "pills" }, SESS.map((x) => {
+      const n = toNum(b[x.id]), k = isNum(n) ? n : 0;
+      return h("span", { class: "pill s-" + x.cls + (k ? "" : " zero"), title: x.name + ": " + k + " session" + (k === 1 ? "" : "s") + " on this machine" },
+        h("span", { class: "sw", "aria-hidden": "true" }), x.short + " " + k);
+    }));
+  }
+  function machineCard(m, f, key) {
+    const ownerId = (m && m.owner) || (f && f.owner);
+    const ownerName = sessOf(ownerId) ? sessOf(ownerId).name : ownerId ? String(ownerId) : "no owner";
+    if (!m) {
+      const word = f.configured ? "no live status yet" : "not set up yet";
+      return h("article", { class: "card mcard pending " + sClass(ownerId) },
+        h("div", { class: "mh" }, h("strong", { class: "mname", text: f.name || key }), chip("neutral", "○", word)),
+        f.role ? h("div", { class: "mrole clamp2", text: String(f.role), title: String(f.role) }) : null,
+        h("div", { class: "mrow" }, h("span", { text: isNum(toNum(f.cores)) ? fmtInt(toNum(f.cores)) + " cores planned" : "cores not known" }), f.fleet ? h("span", { text: String(f.fleet) + " fleet" }) : null),
+        h("div", { class: "mfoot" }, whoTag(ownerId, ownerName)));
+    }
+    const busy = toNum(m.busy), pc = isNum(busy) ? Math.round(100 * busy) : null, load = arr(m.load).map(toNum);
+    const mem = isNum(toNum(m.mem_used_gb)) && isNum(toNum(m.mem_total_gb)) ? toNum(m.mem_used_gb).toFixed(1) + " / " + Math.round(toNum(m.mem_total_gb)) + " GB" : "memory —";
+    const cores = toNum(m.cores), role = m.role || (f && f.role) || "";
+    return h("article", { class: "card mcard " + sClass(ownerId) + (m.reachable ? "" : " down") },
+      h("div", { class: "mh" }, h("strong", { class: "mname", text: m.name || (f && f.name) || key }),
+        m.reachable ? chip("good", "●", "reachable") : chip("crit", "✕", "not reachable")),
+      role ? h("div", { class: "mrole clamp2", text: String(role), title: String(role) }) : null,
+      m.reachable ? [
+        h("div", { class: "load" },
+          h("div", { class: "track", role: "img", "aria-label": "busy " + (pc === null ? "unknown" : pc + " percent") }, h("span", { class: "fill", "data-w": pc === null ? 0 : pc })),
+          h("span", { class: "lv", text: pc === null ? "—" : pc + "% busy" })),
+        h("div", { class: "mrow" }, h("span", { text: (isNum(cores) ? fmtInt(cores) : "—") + " cores" + (load.length && isNum(load[0]) ? " · load " + load[0].toFixed(1) : "") }), h("span", { text: mem })),
+        h("div", { class: "mdoing clamp2", text: m.doing ? String(m.doing) : "idle", title: m.doing ? String(m.doing) : null }),
+      ] : h("div", { class: "merr", text: m.error ? String(m.error) : "no answer" }),
+      h("div", { class: "mfoot" }, whoTag(ownerId, ownerName), m.reachable ? sessionPills(m.sessions_by_owner) : null));
+  }
+  function machinesPanel() {
+    const ms = obj(V2().machines), live = arr(ms.machines).filter((m) => m && typeof m === "object"), fleet = obj(LOOP().fleet);
+    const byAlias = {}, used = new Set();
+    live.forEach((m) => { if (m.alias) byAlias[String(m.alias)] = m; });
+    const keys = Object.keys(fleet).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    const cards = keys.map((k) => { const m = byAlias[k]; if (m) used.add(m); return machineCard(m || null, obj(fleet[k]), k); });
+    live.filter((m) => !used.has(m)).forEach((m) => cards.push(machineCard(m, null, m.name || m.key || "machine")));
+    const sub = !SIG ? "Waiting for the live feed." : ["Live status", ms.at ? [" · checked ", agoEl(tms(ms.at))] : " · no live status yet",
+      " · the coloured counts are sessions on each machine (A Claude A, B Claude B, Cx Codex A)"];
+    return panel("Machines", sub, cards.length ? h("div", { class: "machines" }, cards) : h("div", { class: "empty", text: "No machine status yet." }));
+  }
+
+  // ------------------------------------------------------------------------------------------ 6. the round's score chart
+  // One form for every round: a recessive grid, threshold lines labelled in the right margin, our line in Claude A's
+  // colour, the board's 1st, 2nd and 3rd places in a grey ramp, a crosshair that snaps to the nearest measurement with
+  // one tooltip listing every series (keyboard: the arrow keys), and the numbers again as a table. Drawn once the panel
+  // is in the page, at the box's own width, so text is never scaled (redrawn on resize).
+  function chartBox(cfg) {
     const box = h("div", { class: "chartbox" });
     box.__draw = (w) => drawChart(box, cfg, w);
     return box;
@@ -336,13 +596,153 @@
     for (let i = items.length - 1; i >= 0; i--) { const top = i === items.length - 1 ? hi : items[i + 1].ty - gap; if (items[i].ty > top) items[i].ty = top; }
     return items;
   }
+  function niceDomain(ys, hint) {
+    let lo = ys.length ? Math.min.apply(null, ys) : isNum(hint.y0) ? hint.y0 : 0;
+    let hi = ys.length ? Math.max.apply(null, ys) : isNum(hint.y1) ? hint.y1 : 1;
+    const top = hi;
+    const pad = Math.max(0.01, 0.08 * (hi - lo));
+    lo -= pad; hi += pad;
+    const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find((st) => (hi - lo) / st <= 8) || 1;
+    let y0 = Math.floor(lo / step + 1e-9) * step, y1 = Math.ceil(hi / step - 1e-9) * step;
+    if (y0 < 0) y0 = 0;
+    if (top <= 1 && y1 > 1) y1 = 1;
+    if (y1 <= y0) y1 = y0 + step;
+    return { y0, y1, step, digits: step < 0.1 ? 2 : 1 };
+  }
+  // equal thresholds share one line and one label
+  function mergeRefs(refs) {
+    const out = [];
+    refs.forEach((rf) => {
+      const o = out.find((x) => Math.abs(x.y - rf.y) < 1e-9);
+      if (o) { o.label += " · " + rf.label; o.short += " · " + rf.short; } else out.push(Object.assign({}, rf));
+    });
+    return out;
+  }
+  // collapse a step series to its changes
+  function steps(list) {
+    return list.filter((p, i) => i === 0 || p.y !== list[i - 1].y || p.name !== list[i - 1].name);
+  }
+  function refsOf(r, g) {
+    const refs = [];
+    const bar = (v, prov) => ({ y: v, cls: "ref-bar", label: "bar " + score3(v) + (prov ? " (provisional)" : ""), short: "bar " + score3(v) + (prov ? " (p)" : "") });
+    if (g.kind === "champ") {
+      if (isNum(g.bar)) refs.push(bar(g.bar, g.prov));
+      if (isNum(g.target)) refs.push({ y: g.target, cls: "ref-target", label: "target " + score3(g.target), short: "target " + score3(g.target) });
+      if (isNum(g.longRun)) refs.push({ y: g.longRun, cls: "ref-long", label: "long run " + fix2(g.longRun), short: fix2(g.longRun) });
+    } else {
+      if (isNum(g.bar)) refs.push(bar(g.bar, false));
+      g.cps.forEach((v) => refs.push({ y: v, cls: "ref-cp", label: "checkpoint " + fix2(v), short: fix2(v) }));
+      if (isNum(g.goal)) refs.push({ y: g.goal, cls: "ref-goal", label: "goal " + (g.share ? score3(g.goal) : fix2(g.goal)), short: "goal " + (g.share ? score3(g.goal) : fix2(g.goal)) });
+    }
+    return refs;
+  }
+  const REF_WORDS = { "ref-bar": "the bar: a rank needs more", "ref-target": "the target", "ref-long": "the long-run goal", "ref-goal": "the round's goal", "ref-cp": "checkpoints" };
+  function refKeys(refs) {
+    const seen = new Set(), keys = [];
+    refs.forEach((rf) => { if (!seen.has(rf.cls)) { seen.add(rf.cls); keys.push({ cls: rf.cls, label: REF_WORDS[rf.cls] || "threshold" }); } });
+    return keys;
+  }
+  // The running round and later ones over time: our champion (loop.views.success) and the round's recorded candidates,
+  // the research copy, the board's 1st/2nd/3rd (rounds_data's chart, then loop.board_history), the thresholds.
+  function timeModel(r, g) {
+    const champ = isChampRound(r), live = r.n === liveRound();
+    const P = (t, y, extra) => (y === null || y === undefined ? null : Object.assign({ x: tms(t), y: toNum(y) }, extra || {}));
+    const clean = (list) => list.filter((p) => p && isFinite(p.x) && isNum(p.y)).sort((a, b) => a.x - b.x);
+    let ours = clean(arr(g.ours).map((p) => p && P(p.t, p.score, { name: p.name ? String(p.name) : "", note: p.note ? String(p.note) : "" })));
+    if (champ) {
+      ours = clean(ours.concat(arr(obj(LOOP().views).success).map((e) => (e && (e.round === undefined || e.round === null || parseInt(e.round, 10) === r.n)
+        ? P(e.at, e.score, { se: toNum(e.se), name: e.cycle !== undefined && e.cycle !== null ? "cycle " + e.cycle : "champion", note: ideasText(e.ideas) ? "ideas " + ideasText(e.ideas) : "", champ: true }) : null))));
+    }
+    const research = clean(arr(g.research).map((p) => p && P(p.t, p.score, { name: p.name ? String(p.name) : "" })));
+    const tops = [g.first, g.second, g.third].map((l) => arr(l).map((p) => p && P(p.t, p.score, { name: p.who ? String(p.who) : "" })));
+    arr(LOOP().board_history).forEach((b) => {
+      if (!b || parseInt(b.round, 10) !== r.n) return;
+      arr(b.top).slice(0, 3).forEach((e, i) => { if (e) tops[i].push(P(b.at, e.score, { name: [e.team, e.uid !== undefined && e.uid !== null ? "uid " + e.uid : ""].filter(Boolean).join(", ") })); });
+    });
+    // the live board as its newest point when the history has none for this round
+    const v = V2();
+    if (live && (parseInt(v.top_round, 10) || liveRound()) === r.n && tops.every((l) => !l.length)) {
+      arr(v.top).slice(0, 3).forEach((t, i) => { if (Array.isArray(t)) tops[i].push(P(v.api_at || (SIG && SIG.generated), t[1], { name: team(t[4]) + ", uid " + t[0] })); });
+    }
+    const board = tops.map((l) => steps(clean(l)));
+    // the time span: the chart's own start (or the round's), to the round's end, widened to every point
+    let x0 = tms(g.t0), x1 = isFinite(r.ends) ? r.ends : tms(g.t1);
+    if (!isFinite(x0) || (isFinite(r.starts) && r.starts < x0)) x0 = isFinite(r.starts) ? r.starts : x0;
+    const all = [].concat(ours, research, board[0], board[1], board[2]);
+    all.forEach((p) => { if (!isFinite(x0) || p.x < x0) x0 = p.x; if (!isFinite(x1) || p.x > x1) x1 = p.x; });
+    if (!isFinite(x0) || !isFinite(x1) || x1 <= x0) return null;
+    const gm = goalOf(r), refs = mergeRefs(refsOf(r, gm));
+    const ys = [];
+    all.forEach((p) => { ys.push(p.y); if (isNum(p.se)) ys.push(p.y + p.se, p.y - p.se); });
+    refs.forEach((rf) => ys.push(rf.y));
+    const dom = niceDomain(ys, g);
+    const until = live ? Math.min(now(), x1) : x1;
+    const series = [
+      { cls: "ours", label: champ ? "our champion" : "our candidate", mode: "step", until, pts: ours, end: (q, cp) => (cp || q.champ || !q.name ? "ours" : q.name) + " " + score3(q.y) },
+      { cls: "research", label: "research copy (not a candidate)", mode: "dots", pts: research, end: (q) => "research " + score3(q.y) },
+      { cls: "r1", label: "board, 1st place", mode: "step", until, pts: board[0], end: (q) => "1st " + score3(q.y) },
+      { cls: "r2", label: "board, 2nd place", mode: "step", until, pts: board[1], end: (q) => "2nd " + score3(q.y) },
+      { cls: "r3", label: "board, 3rd place", mode: "step", until, pts: board[2], end: (q) => "3rd " + score3(q.y) },
+    ].filter((se) => se.pts.length);
+    const marks = [], t = now();
+    if (isFinite(r.deadline) && r.deadline > x0 && r.deadline < x1) marks.push({ x: r.deadline, label: "entry deadline", cls: "deadline" });
+    arr(g.marks).forEach((m) => { const x = m ? tms(m.t) : NaN; if (isFinite(x) && !marks.some((k) => k.label === m.label)) marks.push({ x, label: String(m.label || ""), cls: "deadline" }); });
+    if (t > x0 && t < x1) marks.push({ x: t, label: "now", cls: "now" });
+    if (isFinite(r.ends) && r.ends <= x1) marks.push({ x: r.ends, label: "round ends", cls: "end" });
+    const keys = series.map((se) => ({ cls: se.cls, label: se.label })).concat(refKeys(refs));
+    const rows = [];
+    series.forEach((se) => se.pts.forEach((q) => rows.push([se.label, h("td", { class: "num", text: score3(q.y) + (isNum(q.se) ? " ± " + fix3(q.se) : "") }), fmtWhen(q.x), [q.name, q.note].filter(Boolean).join(": ")])));
+    refs.forEach((rf) => rows.push([rf.label, h("td", { class: "num", text: score3(rf.y) }), "", "threshold"]));
+    const what = champ ? "our champion" : "our candidates";
+    return {
+      sub: "Score over the round: " + what + ", the board's 1st, 2nd and 3rd places, and the thresholds. Times in CET.",
+      note: g.note ? String(g.note) : "",
+      keys, heads: ["", { t: "Score", num: true }, "When (CET)", "Note"], rows,
+      cfg: { aria: r.label + ": " + what + " and the board's top three over time", kind: "time", x0, x1, y0: dom.y0, y1: dom.y1, ystep: dom.step,
+        ytick: (y) => y.toFixed(dom.digits), fmt: score3, head: (x) => fmtWhen(x) + " CET", refs, marks, now: until, series,
+        empty: "No scores yet for " + r.label.toLowerCase() },
+    };
+  }
+  // Round 1's form: the share of fresh scenes solved, version after version (the state's scores).
+  function indexModel(r, list) {
+    const pts = list.filter((p) => p && isNum(p.solved) && isNum(p.of) && p.of > 0);
+    if (pts.length < 2) return null;
+    const vals = pts.map((p) => p.solved / p.of), gm = goalOf(r);
+    const refs = refsOf(r, gm);
+    boardOf(r).rows.slice(0, 3).forEach((b, i) => { if (isNum(b.score)) refs.push({ y: b.score, cls: "ref-board", label: ORD[i] + " " + score3(b.score), short: ORD[i] + " " + score3(b.score) }); });
+    const merged = mergeRefs(refs), dom = niceDomain(vals.concat(merged.map((x) => x.y)), {});
+    const series = [{ cls: "ours", label: "our versions", mode: "line", pts: pts.map((p, i) => ({ x: i, y: vals[i], name: String(p.name || ""), note: fmtInt(p.solved) + " of " + fmtInt(p.of) + " fresh scenes" + (p.set ? ", set " + p.set : "") })),
+      end: (q) => q.name + " " + score3(q.y) }];
+    const keys = [{ cls: "ours", label: "our versions (share of 1,000 fresh scenes solved)" }].concat(refKeys(refs.filter((x) => x.cls !== "ref-board")), [{ cls: "ref-board", label: "the board's final 1st, 2nd, 3rd" }]);
+    const rows = pts.slice().reverse().map((p) => [String(p.name || ""), h("td", { class: "num", text: fmtInt(p.solved) + " of " + fmtInt(p.of) }), h("td", { class: "num", text: pct1(p.solved / p.of) }), p.set ? String(p.set) : "—", p.note ? String(p.note) : p.method ? "with " + p.method : ""]);
+    return {
+      sub: "Round 1 was scored as the share of scenes solved: our versions in the order they were measured, each on a fresh set of 1,000 scenes.",
+      note: "", keys, heads: ["Version", { t: "Solved", num: true }, { t: "Share", num: true }, "Fresh set", "Note"], rows,
+      cfg: { aria: r.label + ": share of fresh scenes solved by each measured version", kind: "index", x0: 0, x1: pts.length - 1, names: pts.map((p) => String(p.name || "")),
+        y0: dom.y0, y1: dom.y1, ystep: dom.step, ytick: (y) => y.toFixed(dom.digits), fmt: score3, head: (x) => String(pts[x].name || ""), refs: merged, marks: [], now: null, series, empty: "" },
+    };
+  }
   function legendRow(keys) {
     return h("div", { class: "legend" }, keys.map((k) => h("span", { class: "item" }, h("span", { class: "lk " + k.cls, "aria-hidden": "true" }), k.label)));
   }
+  function tableView(heads, rows) {
+    if (!rows.length) return null;
+    const t = h("table", null, h("thead", null, h("tr", null, heads.map((x) => h("th", { class: x.num ? "num" : null, text: x.t || x })))),
+      h("tbody", null, rows.map((row) => h("tr", null, row.map((c, i) => (c instanceof Node && c.tagName === "TD" ? c : h("td", { class: heads[i] && heads[i].num ? "num" : null }, c)))))));
+    return h("details", { class: "tview", open: !!UI.open.tview, ontoggle: (ev) => { UI.open.tview = ev.currentTarget.open; } },
+      h("summary", { text: "The numbers as a table" }), h("div", { class: "tablewrap" }, t));
+  }
+  function scorePanel(r) {
+    const raw = field(r.d.chart);
+    const m = Array.isArray(raw) ? indexModel(r, raw) : timeModel(r, obj(raw));
+    if (!m) return panel(r.label + ": score over time", null, h("div", { class: "empty", text: "No measurements for " + r.label.toLowerCase() + " yet." }));
+    return panel(r.label + (m.cfg.kind === "index" ? ": share of scenes solved" : ": score over time"), m.sub,
+      legendRow(m.keys), chartBox(m.cfg), m.note ? h("p", { class: "note", text: m.note }) : null, tableView(m.heads, m.rows));
+  }
   function drawChart(box, c, width) {
-    const W = Math.max(300, Math.round(width || 0)), compact = W < 560;
-    const H = compact ? 280 : Math.round(Math.min(340, Math.max(280, 0.3 * W)));
-    const L = compact ? 34 : 44, R = compact ? 64 : 124, T = c.marks.length ? 34 : 14, B = 28, pw = W - L - R, ph = H - T - B;
+    const W = Math.max(280, Math.round(width || 0)), compact = W < 620;
+    const H = compact ? 280 : Math.round(Math.min(380, Math.max(300, 0.3 * W)));
+    const L = compact ? 38 : 48, R = compact ? 92 : 176, T = c.marks.length ? 38 : 16, B = 30, pw = W - L - R, ph = H - T - B, xr = L + pw;
     const X = (x) => L + (c.x1 === c.x0 ? pw / 2 : ((x - c.x0) / (c.x1 - c.x0)) * pw);
     const Y = (v) => T + ((c.y1 - v) / (c.y1 - c.y0)) * ph;
     const svg = s("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "group", "aria-label": c.aria });
@@ -350,105 +750,94 @@
     box.replaceChildren(svg, tip);
     const add = (el) => { svg.append(el); return el; };
     const textW = (el) => { try { return el.getComputedTextLength(); } catch (e) { return 6.5 * (el.textContent || "").length; } };
-    // grid, y ticks and the x axis
-    const nY = Math.floor((c.y1 - c.y0) / c.ystep + 1e-9);
+    // grid and y ticks: solid hairlines
+    const nY = Math.round((c.y1 - c.y0) / c.ystep);
     for (let i = 0; i <= nY; i++) {
       const v = c.y0 + i * c.ystep;
-      add(s("line", { class: "gridline", x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
-      add(s("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, c.ytick(v)));
+      add(s("line", { class: "gridline", x1: L, x2: xr, y1: Y(v), y2: Y(v) }));
+      add(s("text", { class: "tick", x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, c.ytick(v)));
     }
-    add(s("line", { class: "axis", x1: L, x2: W - R, y1: H - B, y2: H - B }));
+    add(s("line", { class: "axis", x1: L, x2: xr, y1: T + ph, y2: T + ph }));
     // x labels: a label that would touch the one before it is dropped (on the index axis the last one always stays)
     const xl = [];
     const xlab = (x, text, keep) => {
-      const anchor = x < L + 18 ? "start" : x > W - R - 18 ? "end" : "middle", t = add(s("text", { x: x, y: H - B + 17, "text-anchor": anchor }, text)), w = textW(t);
-      const x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2, prev = xl[xl.length - 1];
-      if (prev && x0 < prev.x1 + 8) { if (!keep) { t.remove(); return; } prev.el.remove(); xl.pop(); }
-      xl.push({ el: t, x1: x0 + w });
+      const anchor = x < L + 18 ? "start" : x > xr - 18 ? "end" : "middle", t = add(s("text", { class: "tick", x, y: T + ph + 18, "text-anchor": anchor }, text)), w = textW(t);
+      const a = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2, prev = xl[xl.length - 1];
+      if (prev && a < prev.x1 + 10) { if (!keep) { t.remove(); return; } prev.el.remove(); xl.pop(); }
+      xl.push({ el: t, x1: a + w });
     };
     if (c.kind === "time") {
       const day = 86400000, off = 3600000;   // a tick at each midnight, CET
-      const every = Math.max(1, Math.ceil(48 / ((pw * day) / (c.x1 - c.x0))));
+      const every = Math.max(1, Math.ceil(52 / ((pw * day) / (c.x1 - c.x0))));
       for (let t = Math.ceil((c.x0 + off) / day) * day - off, k = 0; t <= c.x1; t += day, k++) {
-        add(s("line", { class: "axis", x1: X(t), x2: X(t), y1: H - B, y2: H - B + 4 }));
+        add(s("line", { class: "axis", x1: X(t), x2: X(t), y1: T + ph, y2: T + ph + 4 }));
         if (k % every === 0) xlab(X(t), fmtDay(t), false);
       }
     } else {
-      const n = c.names.length, every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 46))));
+      const n = c.names.length, every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 48))));
       c.names.forEach((nm, i) => { if ((i % every === 0 && n - 1 - i >= every) || i === n - 1) xlab(X(i), nm, i === n - 1); });
     }
-    // reference lines (checkpoints, goal, the board's line) with their labels in the right margin
-    const refl = [];
-    c.refs.forEach((rf) => {
-      if (isNum(rf.y2)) {
-        add(s("rect", { class: "band", x: L, y: Y(rf.y2), width: pw, height: Math.max(0, Y(rf.y) - Y(rf.y2)) }));
-        refl.push({ y: (Y(rf.y) + Y(rf.y2)) / 2, ly: (Y(rf.y) + Y(rf.y2)) / 2, t: compact ? rf.short : rf.label, cls: rf.cls });
-      } else {
-        add(s("line", { class: "ref " + (rf.cls || ""), x1: L, x2: W - R, y1: Y(rf.y), y2: Y(rf.y) }));
-        refl.push({ y: Y(rf.y), ly: Y(rf.y), t: compact ? rf.short : rf.label, cls: rf.cls });
-      }
-    });
-    spread(refl, 13, T - 4, H - B).forEach((lb) => {
-      if (Math.abs(lb.ty - lb.ly) > 2) add(s("path", { class: "leader", d: "M" + (W - R) + " " + lb.ly + " L" + (W - R + 4) + " " + lb.ty }));
-      add(s("text", { class: "reflab " + (lb.cls || ""), x: W - R + 6, y: lb.ty + 4 }, lb.t));
-    });
-    // vertical marks (entry decision, now, round end): labels above the plot, in two rows when they would collide
+    // vertical marks (entry deadline, now, round end): labels above the plot, in two rows when they would collide
     const placed = [];
     c.marks.forEach((m) => {
       if (!(m.x >= c.x0 && m.x <= c.x1)) return;
       const x = X(m.x);
-      add(s("line", { class: "mark " + (m.cls || ""), x1: x, x2: x, y1: T - 2, y2: H - B }));
+      add(s("line", { class: "mark " + (m.cls || ""), x1: x, x2: x, y1: T - 2, y2: T + ph }));
       if (!m.label) return;
-      const t = add(s("text", { class: "marklab " + (m.cls || ""), x: x, y: T - 19 }, m.label)), w = textW(t);
+      const t = add(s("text", { class: "marklab " + (m.cls || ""), x, y: T - 21 }, m.label)), w = textW(t);
       const opts = [[x - 4 - w, 0, "end", x - 4], [x + 4, 0, "start", x + 4], [x - 4 - w, 1, "end", x - 4], [x + 4, 1, "start", x + 4]];
       const ok = opts.find((o) => o[0] >= 2 && o[0] + w <= W - 2 && !placed.some((p) => p.row === o[1] && o[0] < p.x1 + 8 && o[0] + w + 8 > p.x0));
       if (!ok) { t.remove(); return; }
       placed.push({ x0: ok[0], x1: ok[0] + w, row: ok[1] });
-      t.setAttribute("x", ok[3]); t.setAttribute("text-anchor", ok[2]); t.setAttribute("y", ok[1] ? T - 7 : T - 19);
+      t.setAttribute("x", ok[3]); t.setAttribute("text-anchor", ok[2]); t.setAttribute("y", ok[1] ? T - 8 : T - 21);
     });
-    // series: context first, ours last so it sits on top; markers above every line
-    const nowX = isNum(c.now) ? Math.min(c.now, c.x1) : null, drawOrder = c.series.slice().reverse();
-    drawOrder.forEach((se) => {
-      const pts = se.pts;
-      if (!pts.length) return;
+    // thresholds: dashed, across the plot
+    c.refs.forEach((rf) => add(s("line", { class: "ref " + rf.cls, x1: L, x2: xr, y1: Y(rf.y), y2: Y(rf.y) })));
+    // series: context first, ours last so it sits on top; the se whiskers under the markers
+    const order = c.series.slice().reverse();
+    order.forEach((se) => {
+      const p = se.pts;
+      if (!p.length) return;
+      const last = p[p.length - 1];
+      se.endX = se.mode === "step" && isNum(se.until) && se.until > last.x ? se.until : last.x;
       let d = "";
       if (se.mode === "step") {
-        d = "M" + X(pts[0].x) + " " + Y(pts[0].y);
-        for (let i = 1; i < pts.length; i++) d += " H" + X(pts[i].x) + " V" + Y(pts[i].y);
-        se.endX = nowX !== null && nowX > pts[pts.length - 1].x ? nowX : pts[pts.length - 1].x;
+        d = "M" + X(p[0].x) + " " + Y(p[0].y);
+        for (let i = 1; i < p.length; i++) d += " H" + X(p[i].x) + " V" + Y(p[i].y);
         d += " H" + X(se.endX);
-      } else if (se.mode === "line") {
-        d = pts.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.y)).join(" ");
-        se.endX = pts[pts.length - 1].x;
-      } else {   // dots: no line; the end label sits with the others at "now", tied to the last dot by a leader
-        se.endX = nowX !== null && nowX > pts[pts.length - 1].x ? nowX : pts[pts.length - 1].x;
-      }
-      if (d) add(s("path", { class: "sl " + se.cls, d: d }));
+      } else if (se.mode === "line") d = p.map((q, i) => (i ? "L" : "M") + X(q.x) + " " + Y(q.y)).join(" ");
+      if (d) add(s("path", { class: "sl " + se.cls, d }));
     });
-    drawOrder.forEach((se) => se.pts.forEach((p) => add(s("circle", { class: "pt " + se.cls, cx: X(p.x), cy: Y(p.y), r: se.cls === "ours" ? 4.5 : 4 }))));
-    // selective value labels: the first, the best (when apart from the ends) and the last point of a series
+    order.forEach((se) => se.pts.forEach((q) => {
+      if (isNum(q.se) && q.se > 0) add(s("line", { class: "whisker " + se.cls, x1: X(q.x), x2: X(q.x), y1: Y(Math.min(c.y1, q.y + q.se)), y2: Y(Math.max(c.y0, q.y - q.se)) }));
+    }));
+    order.forEach((se) => se.pts.forEach((q) => add(s("circle", { class: "pt " + se.cls, cx: X(q.x), cy: Y(q.y), r: 4 }))));
+    if (!c.series.some((se) => se.pts.length) && c.empty) add(s("text", { class: "emptynote", x: L + pw / 2, y: T + ph / 2, "text-anchor": "middle" }, c.empty));
+    // labels: thresholds and the series that reach the right edge in the right margin, the others where they end
+    const margin = c.refs.map((rf) => ({ y: Y(rf.y), ly: Y(rf.y), t: compact ? rf.short : rf.label, cls: "reflab " + rf.cls }));
+    const inside = [];
     c.series.forEach((se) => {
-      if (!se.labels || !se.pts.length) return;
-      const pts = se.pts, ys = pts.map((p) => p.y), at = new Set();
-      if (/first/.test(se.labels)) at.add(0);
-      if (/last/.test(se.labels)) at.add(pts.length - 1);
-      if (/best/.test(se.labels)) { const bi = ys.indexOf(Math.max.apply(null, ys)); if (pts.length - 1 - bi > 2 && bi > 1) at.add(bi); }
-      // on a line, a label goes under its point when the line climbs away from it there, so the line never crosses it
-      const under = (i) => se.mode === "line" && [pts[i - 1], pts[i + 1]].some((q) => q && q.y > pts[i].y);
-      at.forEach((i) => add(s("text", { class: "lab halo", x: X(pts[i].x), y: Y(pts[i].y) + (under(i) ? 19 : -10), "text-anchor": i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle" }, c.fmt(pts[i].y))));
+      if (!se.end || !se.pts.length) return;
+      const q = se.pts[se.pts.length - 1], it = { y: Y(q.y), ly: Y(q.y), t: se.end(q, compact), cls: "lab halo", se };
+      (X(se.endX) > xr - 24 ? margin : inside).push(it);
     });
-    // end labels where a series ends (at "now" for the step lines), pushed apart with a leader when they converge
-    const ends = c.series.filter((se) => se.end && se.pts.length).map((se) => { const p = se.pts[se.pts.length - 1]; return { y: Y(p.y), ly: Y(p.y), t: se.end(p), se: se }; });
-    spread(ends, 14, T + 4, H - B - 4).forEach((e) => {
-      const x = X(e.se.endX), t = add(s("text", { class: "lab halo", x: x + 7, y: e.ty + 4 }, e.t));
-      if (x + 7 + textW(t) > W - R - 2) { t.setAttribute("x", x - 6); t.setAttribute("text-anchor", "end"); t.setAttribute("y", e.ly - 8); return; }
+    spread(margin, 13, T - 4, T + ph + 6).forEach((lb) => {
+      const x0 = lb.se ? X(lb.se.endX) + 1 : xr;
+      if (Math.abs(lb.ty - lb.ly) > 2 || x0 < xr) add(s("path", { class: "leader", d: "M" + x0 + " " + lb.ly + " L" + (xr + 2) + " " + lb.ly + " L" + (xr + 5) + " " + lb.ty }));
+      const t = add(s("text", { class: lb.cls.replace(" halo", ""), x: xr + 7, y: lb.ty + 4 }, lb.t));
+      // a margin label never runs past the chart's edge: shortened with an ellipsis (the legend and the table keep it whole)
+      for (let str = lb.t; textW(t) > W - xr - 9 && str.length > 4;) { str = str.slice(0, -2); t.textContent = str + "…"; }
+    });
+    spread(inside, 14, T + 4, T + ph - 4).forEach((e) => {
+      const x = X(e.se.endX), t = add(s("text", { class: e.cls, x: x + 7, y: e.ty + 4 }, e.t));
+      if (x + 7 + textW(t) > xr - 2) { t.setAttribute("x", x - 6); t.setAttribute("text-anchor", "end"); t.setAttribute("y", e.ly - 8); return; }
       const x0 = e.se.mode === "dots" ? X(e.se.pts[e.se.pts.length - 1].x) + 6 : x + 1;
       if (Math.abs(e.ty - e.ly) > 2 || x0 < x - 2) add(s("path", { class: "leader", d: "M" + x0 + " " + e.ly + " L" + (x + 1) + " " + e.ly + " L" + (x + 5) + " " + e.ty }));
     });
     // hover and keyboard layer
     const evs = Array.from(new Set([].concat.apply([], c.series.map((se) => se.pts.map((p) => p.x))))).sort((a, b) => a - b);
-    const xh = add(s("line", { class: "xhair", y1: T, y2: H - B, visibility: "hidden" })), hot = add(s("g"));
-    const hit = add(s("rect", { class: "hit", x: L - 4, y: T, width: pw + 8, height: ph, tabindex: 0, "aria-label": c.aria + ". The arrow keys step through the measurements." }));
+    const xh = add(s("line", { class: "xhair", y1: T, y2: T + ph, visibility: "hidden" })), hot = add(s("g"));
+    const hit = add(s("rect", { class: "hit", x: L - 4, y: T, width: pw + 8, height: ph, tabindex: evs.length ? 0 : null, "aria-label": c.aria + ". The arrow keys step through the measurements." }));
     let cur = -1;
     const hide = () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); hot.replaceChildren(); };
     const show = (i) => {
@@ -460,11 +849,11 @@
       c.series.forEach((se) => {
         let p = null;
         for (const q of se.pts) { if (q.x <= x) p = q; else break; }
-        if (!p || (c.kind === "index" && p.x !== x)) return;
-        rows.push(h("div", { class: "row" }, h("span", { class: "lk " + se.cls, "aria-hidden": "true" }), h("strong", { text: c.fmt(p.y) }), h("span", { class: "nm", text: se.label + (p.name ? " · " + p.name : "") })));
+        if (!p || ((c.kind === "index" || se.mode === "dots") && p.x !== x)) return;
+        rows.push(h("div", { class: "row" }, h("span", { class: "lk " + se.cls, "aria-hidden": "true" }),
+          h("strong", { text: c.fmt(p.y) + (isNum(p.se) ? " ± " + fix3(p.se) : "") }), h("span", { class: "nm", text: se.label + (p.name ? " · " + p.name : "") })));
         if (p.x === x) {
           hot.append(s("circle", { class: "pt hot " + se.cls, cx: px, cy: Y(p.y), r: 6 }));
-          if (p.meta) notes.push(p.meta);
           if (p.note) notes.push(p.note);
         }
       });
@@ -473,9 +862,9 @@
       tip.hidden = false;
       // beside the crosshair, inside the plot when it fits (the margin labels stay readable)
       const tw = tip.offsetWidth || 260;
-      let left = px + 14;
-      if (left + tw > W - R && px - 14 - tw >= 0) left = px - 14 - tw;
-      tip.style.left = Math.max(0, Math.min(left, W - tw)) + "px";
+      let lx = px + 14;
+      if (lx + tw > xr && px - 14 - tw >= 0) lx = px - 14 - tw;
+      tip.style.left = Math.max(0, Math.min(lx, W - tw)) + "px";
       tip.style.top = T + "px";
     };
     const nearest = (ev) => {
@@ -501,299 +890,91 @@
     });
   }
 
-  // ------------------------------------------------------------------------------------------ score progress per round
-  // Round 1's form: scenes solved of a fresh set, version after version (the state's scores).
-  function solvedPanel(r) {
-    const title = "Score progress: round " + r.n + (r.status === "closed" ? " (closed)" : "");
-    const pts = (Array.isArray(r.chart) ? r.chart : []).filter((p) => p && isNum(p.solved) && isNum(p.of) && p.of > 0);
-    if (pts.length < 2) return panel(title, "", h("div", { class: "empty", text: "Not enough measurements for a chart yet." }));
-    const vals = pts.map((p) => (100 * p.solved) / p.of), lo = Math.min(Math.floor(Math.min.apply(null, vals)) - 1, 93);
-    const bp = STATE.binpick || {}, board = boardOf(r).rows, third = board[2] ? board[2].score : bp.rank_line;
-    const goal = 100 * (isNum(r.d.goal) ? r.d.goal : isNum(bp.goal) ? bp.goal : 1);
-    const refs = [{ y: goal, label: "goal " + goal.toFixed(0) + "%", short: "goal", cls: "goal" }];
-    if (isNum(third) && 100 * third < goal && 100 * third > lo) refs.push({ y: 100 * third, label: "third place " + (100 * third).toFixed(1) + "%", short: "3rd " + (100 * third).toFixed(1) + "%", cls: "cp" });
-    const chart = lineChart({
-      aria: "Share of fresh scenes solved by each measured version in round " + r.n, kind: "index", x0: 0, x1: pts.length - 1,
-      names: pts.map((p) => String(p.name)), y0: lo, y1: 100, ystep: 100 - lo > 5 ? 2 : 1, ytick: (v) => v + "%", fmt: (v) => v.toFixed(1) + "%",
-      head: (x) => String(pts[x].name), refs: refs, marks: [], now: null,
-      series: [{ label: "solved", cls: "ours", mode: "line", labels: "first,best,last",
-        pts: pts.map((p, i) => ({ x: i, y: vals[i], name: "", meta: fmtInt(p.solved) + " of " + fmtInt(p.of) + " fresh scenes", note: "fresh set " + (p.set || "—") + (isNum(p.paired) ? " · the version before: " + p.paired : "") })) }],
+  // ------------------------------------------------------------------------------------------ 7. announcements
+  // The organisers' messages, other Discord messages and the watches' alerts, newest first. All of it is untrusted
+  // text: it goes in as text, and links stay plain text.
+  const squash = (x) => String(x || "").replace(/\s+/g, " ").trim().toLowerCase();
+  function feedItems() {
+    const v = V2(), disc = obj(v.discord), items = [], seen = [];
+    arr(disc.team).forEach((m) => { if (m) { items.push({ kind: "team", t: tms(m.at), who: m.who, text: m.text }); seen.push(squash(m.text).slice(0, 40)); } });
+    arr(disc.other).forEach((m) => { if (m) { items.push({ kind: "discord", t: tms(m.at), who: m.who, text: m.text }); seen.push(squash(m.text).slice(0, 40)); } });
+    const alerts = v.alerts !== undefined ? arr(v.alerts) : arr(SIG && SIG.alerts);
+    alerts.forEach((a) => {
+      if (!a) return;
+      const t = squash(a.text);
+      // the Discord watch also raises an alert for a key message: show the message once
+      if (/^discord\b/.test(t) && seen.some((p) => p.length >= 12 && t.indexOf(p) >= 0)) return;
+      items.push({ kind: "alert", t: tms(a.at), who: "", text: a.text });
     });
-    const rows = pts.slice().reverse().map((p) => [p.name, h("td", { class: "num", text: fmtInt(p.solved) + " of " + fmtInt(p.of) }), h("td", { class: "num", text: pct1(p.solved / p.of) }), p.set || "—",
-      h("td", { class: "num", text: isNum(p.paired) ? String(p.paired) : "—" }), p.at ? when(p.at) : "—", p.note || (p.method ? "with " + p.method : "")]);
-    return panel(title, "Share of fresh scenes solved by each measured version", chart,
-      h("p", { class: "note", text: "Versions in the order they were measured, each on a fresh set of 1,000 scenes never used to choose." }),
-      h("details", null, h("summary", { text: "The numbers as a table" }),
-        table(["Version", { t: "Solved", num: true }, { t: "Share", num: true }, "Fresh set", { t: "The version before", num: true }, "Measured", "Note"], rows)));
+    return items.sort((a, b) => (isFinite(b.t) ? b.t : 0) - (isFinite(a.t) ? a.t : 0)).slice(0, CONF.feedItems);
   }
-  // Round 2's form (and any later round's): mean pick score over the round's time, from start to end, with our
-  // candidates, the research copy, the board's first and third places, the checkpoints, the goal and the entry decision.
-  function scorePanel(r) {
-    const g = chartObj(r), ok = (p) => p && isNum(p.score) && isFinite(Date.parse(p.t)), byT = (a, b) => Date.parse(a.t) - Date.parse(b.t);
-    const ours = (g.ours || []).filter(ok).sort(byT), research = (g.research || []).filter(ok).sort(byT);
-    const first = (g.first || []).filter(ok).sort(byT), third = (g.third || []).filter(ok).sort(byT);
-    const t0 = Date.parse(g.t0 || r.starts), t1 = Date.parse(r.ends || g.t1), title = g.title || "Score progress: round " + r.n;
-    if ((!ours.length && !first.length) || !isFinite(t0) || !isFinite(t1) || t1 <= t0) return panel(title, g.sub || "", h("div", { class: "empty", text: "No measurements for round " + r.n + " yet." }));
-    const goal = goalOf(r), cps = checkpointsOf(r);
-    const ys = [].concat(ours, research, first, third).map((p) => p.score).concat(cps, isNum(goal) ? [goal] : Array.isArray(goal) ? goal.filter(isNum) : []);
-    const y0 = Math.min(isNum(g.y0) ? g.y0 : 1, Math.floor(10 * Math.min.apply(null, ys)) / 10);
-    const y1 = Math.max(isNum(g.y1) ? g.y1 : 0, Math.ceil(20 * (Math.max.apply(null, ys) + 0.03)) / 20);
-    const refs = cps.map((v) => ({ y: v, label: "checkpoint " + v.toFixed(2), short: v.toFixed(2), cls: "cp" }));
-    if (isNum(goal)) refs.push({ y: goal, label: "goal " + goal.toFixed(2), short: "goal " + goal.toFixed(2), cls: "goal" });
-    else if (Array.isArray(goal) && goal.length === 2 && goal.every(isNum)) refs.push({ y: goal[0], y2: goal[1], label: "goal " + goal[0].toFixed(2) + " to " + goal[1].toFixed(2), short: "goal", cls: "goal" });
-    const marks = [], now = g.now ? Date.parse(g.now) : Date.now();
-    if (r.deadline && isFinite(Date.parse(r.deadline))) marks.push({ x: Date.parse(r.deadline), label: "entry decision", cls: "deadline" });
-    (g.marks || []).forEach((m) => { const x = m ? Date.parse(m.t) : NaN; if (isFinite(x) && !marks.some((k) => k.label === m.label)) marks.push({ x: x, label: String(m.label || ""), cls: "deadline" }); });
-    if (now > t0 && now < t1) marks.push({ x: now, label: "now", cls: "now" });
-    marks.push({ x: t1, label: "round ends", cls: "end" });
-    const P = (p, name, note) => ({ x: Date.parse(p.t), y: p.score, name: name || "", note: note || "" });
-    const series = [
-      { label: "our candidate", cls: "ours", mode: "step", labels: "first", end: (p) => (p.name ? p.name + " " : "") + score3(p.y), pts: ours.map((p) => P(p, p.name, p.note ? (p.name ? p.name + ": " : "") + p.note : "")) },
-      { label: "research copy", cls: "research", mode: "dots", end: (p) => "research " + score3(p.y), pts: research.map((p) => P(p, "", p.name)) },
-      { label: "board, first place", cls: "first", mode: "step", end: (p) => "first " + score3(p.y), pts: first.map((p) => P(p, p.who)) },
-      { label: "board, third place", cls: "third", mode: "step", end: (p) => "third " + score3(p.y), pts: third.map((p) => P(p, p.who)) },
-    ].filter((se) => se.pts.length);
-    const names = { ours: "our candidate (fresh scenes)", research: "research copy (not a candidate)", first: "board, first place", third: "board, third place: a rank needs more" };
-    const keys = series.map((se) => ({ cls: se.cls, label: names[se.cls] || se.label }));
-    const refWords = [cps.length ? "checkpoints " + cps.map((v) => v.toFixed(2)).join(", ") : "", isNum(goal) ? "the goal " + goal.toFixed(2) : ""].filter(Boolean).join(" and ");
-    if (refWords) keys.push({ cls: "ref", label: refWords });
-    const chart = lineChart({ aria: title + " (round " + r.n + ")", kind: "time", x0: t0, x1: t1, y0: y0, y1: y1, ystep: 0.1, ytick: (v) => v.toFixed(1), fmt: score3,
-      head: (x) => fmtCET(x) + " CET", refs: refs, marks: marks, now: now, series: series });
-    const at = (t) => fmtCET(Date.parse(t));
-    const rows = ours.map((p) => [p.name || "Our candidate", h("td", { class: "num", text: score3(p.score) }), at(p.t), p.note || ""])
-      .concat(research.map((p) => ["Research copy", h("td", { class: "num", text: score3(p.score) }), at(p.t), p.name || ""]))
-      .concat(first.map((p) => ["Board, first place", h("td", { class: "num", text: score3(p.score) }), at(p.t), p.who || ""]))
-      .concat(third.map((p) => ["Board, third place", h("td", { class: "num", text: score3(p.score) }), at(p.t), p.who || ""]));
-    return panel(title, g.sub || "", legendRow(keys), chart, g.note ? h("p", { class: "note", text: g.note }) : null,
-      h("details", null, h("summary", { text: "The numbers as a table" }), table(["", { t: "Score", num: true }, "When (CET)", "Note"], rows)));
-  }
-  function renderScore(r) {
-    const k = chartKind(r.chart);
-    return k === "solved" ? solvedPanel(r) : k === "score" ? scorePanel(r)
-      : panel("Score progress: round " + r.n, "", h("div", { class: "empty", text: "No measurements for round " + r.n + " yet." }));
-  }
-
-  function alertItem(a) {
-    const key = /KEY|BOARD|ACTIVE|PUBLIC|MAINNET/.test(a.text || "");
-    return h("li", { class: key ? "key" : null }, h("span", { class: "t", text: when(a.at) }), String(a.text || "").slice(0, 420));
-  }
-  // The two rounds side by side: what each was, how it ended or stands, what we did (binpick.rounds, written by Session A).
-  function renderRounds() {
-    const r = (STATE.binpick || {}).rounds;
-    if (!r || !(r.rows || []).length) return null;
-    return panel(r.title || "The rounds: where each one stands", r.sub || "",
-      table(["", r.head1 || "Round 1 (closed)", r.head2 || "Round 2 (running)"], r.rows.map((x) => [h("strong", { text: x[0] }), x[1], x[2]])),
-      r.note ? h("p", { class: "note", text: r.note }) : null);
-  }
-  function renderTask(r) {
-    const t = r.task;
-    if (!t || !(t.rows || []).length) return null;
-    return panel(t.title || "Round " + r.n + ": the task", t.sub || "",
-      table(["", t.head1 || "Round 1 (" + ROUND_WORD[roundInfo(1).status] + ")", t.head2 || "Round 2 (" + ROUND_WORD[roundInfo(2).status] + ")"], t.rows.map((x) => [h("strong", { text: x[0] }), x[1], x[2]])),
-      t.note ? h("p", { class: "note", text: t.note }) : null);
-  }
-  function renderVersions(r) {
-    const l = Array.isArray(r.versions) ? r.versions : [];
-    if (!l.length || r.d.versions === r.d.chart) return null;   // the chart's table view already lists them
-    if (isNum(l[0].solved)) {
-      return panel("Round " + r.n + ": our measured versions", "Scenes solved of a fresh set, newest first",
-        table(["Version", { t: "Solved", num: true }, { t: "Share", num: true }, "Fresh set", "Note"],
-          l.slice().reverse().map((x) => [x.name, h("td", { class: "num", text: fmtInt(x.solved) + " of " + fmtInt(x.of) }), h("td", { class: "num", text: pct1(x.solved / x.of) }), x.set || "—", x.note || ""])));
+  const FEED_LABEL = { team: "Organisers", discord: "Discord", alert: "Alert" };
+  function feedItem(it) {
+    const full = String(it.text || ""), cut = full.length > CONF.textCut, key = "feed:" + it.kind + ":" + it.t + ":" + full.slice(0, 32);
+    let open = !!UI.open[key];
+    const body = h("div", { class: "ftext", text: cut && !open ? full.slice(0, CONF.textCut).trimEnd() + "…" : full });
+    const btn = cut ? h("button", { type: "button", class: "linkbtn", "aria-expanded": open ? "true" : "false", text: open ? "less" : "more" }) : null;
+    if (btn) {
+      btn.addEventListener("click", () => {
+        open = !open; UI.open[key] = open;
+        body.textContent = open ? full : full.slice(0, CONF.textCut).trimEnd() + "…";
+        btn.textContent = open ? "less" : "more"; btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
     }
-    return panel("Round " + r.n + ": our measured versions", "Mean pick score on fresh pile scenes (1.0 would be every target picked at once)",
-      table(["Version", { t: "Score", num: true }, { t: "Picks", num: true }, { t: "Picked", num: true }, { t: "Mean robot time", num: true }, { t: "Parts out", num: true }, "Note"],
-        l.slice().reverse().map((x) => [x.name, h("td", { class: "num", text: score3(x.score) }), h("td", { class: "num", text: fmtInt(x.picks) }), h("td", { class: "num", text: isNum(x.picked) ? pct1(x.picked) : "—" }),
-          h("td", { class: "num", text: isNum(x.time_s) ? x.time_s.toFixed(2) + " s" : "—" }), h("td", { class: "num", text: isNum(x.outs) ? String(x.outs) : "—" }), x.note || ""])));
+    return h("li", { class: "fitem " + it.kind },
+      h("div", { class: "fhead" }, h("span", { class: "flabel " + it.kind, text: FEED_LABEL[it.kind] }),
+        h("span", { class: "ft" }, isFinite(it.t) ? [fmtWhen(it.t), " · ", agoEl(it.t)] : "time unknown"),
+        it.who ? h("span", { class: "fwho", text: String(it.who) }) : null),
+      body, btn);
   }
-  // Session A's idea queue (binpick.ideas), in its order. An idea without a round belongs to the running round.
-  function renderIdeas(r) {
-    const all = (STATE.binpick || {}).ideas, title = "Idea queue";
-    if (!Array.isArray(all) || !all.length) return panel(title, "", h("div", { class: "empty", text: "No ideas yet" }));
-    const cur = roundNow(), list = all.filter((it) => it && (isNum(it.round) ? it.round : cur) === r.n);
-    if (!list.length) return panel(title, "", h("div", { class: "empty", text: "No ideas recorded for round " + r.n + "." }));
-    const counts = {}, lanes = {}, order = ["gate-running", "passed", "queued", "kept", "parked", "banned"];
-    list.forEach((it) => { counts[it.state] = (counts[it.state] || 0) + 1; lanes[it.lane] = (lanes[it.lane] || 0) + 1; });
-    const rank = (k) => (order.indexOf(k) + 1) || 99;
-    const td = (label, content, cls) => h("td", { "data-label": label, class: cls || null }, content);
-    const rows = list.map((it) => h("tr", null,
-      td("Idea", [h("span", { class: "mono idn", text: it.id || "" }), " ", it.title || ""]),
-      td("Lane", h("span", { class: "lane", text: it.lane || "—" })),
-      td("Pool", it.pool || "—"), td("Gain", it.gain || "—"), td("Risk", it.risk || "—"),
-      td("Test", h("span", { class: /\b[a-z]+\.[a-zA-Z]+\b/.test(it.test || "") ? "mono" : null, text: it.test || "—" })),   // a setting in mono, prose not
-      td("State", chip(it.state)), td("Result", it.result || "—")));
-    const laneWords = Object.keys(lanes).map((k) => lanes[k] + " in lane " + k).join(", ");
-    return panel(title, "Session A's ideas in queue order: " + list.length + " (" + laneWords + ")",
-      h("div", { class: "filters" }, Object.keys(counts).sort((a, b) => rank(a) - rank(b)).map((k) => chip(k, (CHIPS[k] ? CHIPS[k][2] : k) + " " + counts[k]))),
-      table(["Idea", "Lane", "Pool", "Gain", "Risk", "Test", "State", "Result"], rows, "stack ideas"));
-  }
-  function renderOverview() {
-    const v = V2(), r = roundInfo(selRound()), alerts = (v.alerts || (SIG && SIG.alerts) || []).slice().reverse();
-    const team = ((v.discord || {}).team || []).slice().reverse();
-    return [
-      renderScore(r), renderRounds(), renderTask(r), renderVersions(r), renderIdeas(r),
-      h("div", { class: "grid two" }, renderPipeline(),
-        panel("Latest from the organisers", "Their messages in the SN58 channel",
-          team.length ? h("ul", { class: "feed" }, team.slice(0, 2).map((m) => h("li", { class: "key" }, h("span", { class: "t", text: m.at }), h("span", { class: "who", text: m.who }), m.text))) : h("div", { class: "empty", text: "Nothing yet." }))),
-      renderMachines(),
-      panel("Latest alerts", "From the watches (site, code, chain, Discord)",
-        alerts.length ? h("ul", { class: "feed" }, alerts.slice(0, 4).map((a) => alertItem({ at: a.at, text: String(a.text || "").slice(0, 230) + (String(a.text || "").length > 230 ? "…" : "") }))) : h("div", { class: "empty", text: "No alerts." })),
-    ];
-  }
-
-  // ------------------------------------------------------------------------------------------ methods
-  function renderMethods() {
-    const bp = STATE.binpick || {}, r = roundInfo(selRound());
-    const ms = (bp.methods || []).filter((m) => (m.round || 1) === r.n).slice().reverse();
-    const title = "Round " + r.n + " methods" + (r.status === "closed" ? " (closed)" : "") + ", newest first";
-    if (!ms.length) return [panel(title, r.d.rule || "", h("div", { class: "empty", text: (r.n === 2 && bp.r2_methods_note) || "No method for round " + r.n + " yet." }))];
-    const six = r.n === 1;   // round 1 decided on 6,000 scenes: its result column shows those numbers
-    const counts = {};
-    ms.forEach((m) => { const st = methodState(m); counts[st] = (counts[st] || 0) + 1; });
-    let order = ["all", "running", "kept", "banned", "invalid", "queued", "research", "tested", "replaced"];
-    order = order.concat(Object.keys(counts).filter((k) => order.indexOf(k) < 0));
-    const filters = h("div", { class: "filters", role: "group", "aria-label": "Filter by status" }, order.filter((k) => k === "all" || counts[k]).map((k) =>
-      h("button", { class: "chip", type: "button", "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; render(); } },
-        k === "all" ? "All " + ms.length : (CHIPS[k] ? CHIPS[k][2] : k) + " " + counts[k])));
-    const short = (m) => (m.result ? String(m.result).slice(0, 90) + (String(m.result).length > 90 ? "…" : "") : "—");
-    const rows = [];
-    ms.filter((m) => UI.filter === "all" || methodState(m) === UI.filter).forEach((m) => {
-      const st = methodState(m), sx = six ? sixSets(m) : null, open = !!UI.open[m.id];
-      const res = sx ? h("span", null, sx.before + " → " + sx.after + "  (", h("span", { class: "gain", text: "+" + sx.gained }), " ", h("span", { class: "loss", text: "−" + sx.lost }), ", bar " + sx.bar + ")") : short(m);
-      rows.push(h("tr", { class: "click", tabindex: 0, onclick: () => { UI.open[m.id] = !open; render(); }, onkeydown: (ev) => { if (ev.key === "Enter") { UI.open[m.id] = !open; render(); } } },
-        h("td", { class: "mono", text: m.id }), h("td", { class: "num", text: m.cycle || "—" }), h("td", null, chip(st)), h("td", { text: m.title || "" }), h("td", null, res)));
-      if (open) {
-        const dl = h("dl", { class: "kv" });
-        [["Aimed at", m.targets], ["Session A's test", m.a_test], ["Result", m.result], ["Session B's note", m.measured && m.measured.note], ["Measured", m.measured && m.measured.measured_at ? when(m.measured.measured_at) + " against " + (m.measured.base || "the best version") : null]]
-          .forEach((kv) => { if (kv[1]) dl.append(h("dt", { text: kv[0] }), h("dd", { text: String(kv[1]) })); });
-        rows.push(h("tr", { class: "detail" }, h("td", { colspan: 5 }, dl)));
-      }
-    });
-    return [panel(title, r.d.rule || "", filters,
-      table(["Method", { t: "Cycle", num: true }, "Status", "What it is", six ? "On 6,000 scenes: before → after (gained, lost, bar)" : "Result"], rows))];
-  }
-
-  // ------------------------------------------------------------------------------------------ research
-  function renderResearch() {
-    const r = STATE.research || {}, items = r.items || [];
-    return [panel("Research findings, newest first", r.note || "", items.length ? items.map((it) => h("div", { class: "finding" },
-      h("div", { class: "head" }, h("span", { class: "mono meta", text: it.id }), h("span", { class: "title", text: it.title }), chip(it.status), h("span", { class: "meta", text: it.date || "" }),
-        (it.methods || []).length ? h("span", { class: "meta", text: "→ " + it.methods.join(", ") }) : null),
-      h("p", { text: it.finding || "" }))) : h("div", { class: "empty", text: "No findings recorded yet." }))];
-  }
-
-  // ------------------------------------------------------------------------------------------ monitoring
-  function renderMonitoring() {
-    const v = V2(), counts = v.counts || {}, rules = v.rules || {}, slot = v.slot || {}, vault = v.vault || {}, en = (STATE.pipeline || {}).entry || {};
-    const rn = roundNow(), r2 = rn >= 2, bp = STATE.binpick || {};
-    // the board follows the round selector; the rest of this tab is the running round's
-    const rs = roundInfo(selRound()), bo = boardOf(rs), isCur = rs.n === rn;
-    const vs = Array.isArray(rs.versions) ? rs.versions : [], lastV = vs.length ? vs[vs.length - 1] : null;
-    const num = (t) => h("td", { class: "num", text: t });
-    const row = (t, i) => [String(i + 1), t.who || "—", num(score3(t.score)), num(fmtInt(t.scenes)), num(fmtInt(t.block)), t.uid ? "UID " + t.uid : ""];
-    const boardRows = bo.rows.map(row);
-    if (lastV) {
-      const sc = isNum(lastV.score) ? lastV.score : isNum(lastV.solved) && lastV.of ? lastV.solved / lastV.of : null;
-      boardRows.push(["—", "ours (" + lastV.name + ", measured here, not entered)", num(score3(sc)), num(fmtInt(isNum(lastV.picks) ? lastV.picks : lastV.of)), num("—"), en.uid ? "UID " + en.uid : ""]);
-    }
-    const boardSub = bo.src === "live" ? "Best entries on the organisers' site" + (v.api_at ? " · read " + ago(v.api_at) : "")
-      : bo.src === "final check" ? "Round " + rs.n + "'s best entries, still in their final check on the organisers' site" : "As recorded when round " + rs.n + " closed";
-    const boardNote = isCur ? (r2 ? bp.board_note : null) : rs.d.board_note;
-    const shares = (rules.rank_shares || []).map((x) => Math.round(100 * x) + "%").join(" / ");
-    const kv = (pairs) => { const dl = h("dl", { class: "kv" }); pairs.forEach((p) => { if (p[1] !== null && p[1] !== undefined && p[1] !== "") dl.append(h("dt", { text: p[0] }), h("dd", { text: String(p[1]) })); }); return dl; };
-    const disc = v.discord || {}, team = (disc.team || []).slice().reverse(), other = (disc.other || []).slice().reverse();
-    const alerts = (v.alerts || (SIG && SIG.alerts) || []).slice().reverse();
-    return [
-      h("div", { class: "grid two" },
-        panel("The board: round " + rs.n, boardSub, boardRows.length ? table(["#", "Entry", { t: "Score", num: true }, { t: "Scenes", num: true }, { t: "Commit block", num: true }, ""], boardRows) : h("div", { class: "empty", text: "No entry in round " + rs.n + " yet." }),
-          isCur && r2 && (v.entries || []).length ? h("h3", { text: "Round " + rn + ": every entry so far" }) : null,
-          isCur && r2 && (v.entries || []).length ? table(["Entry", "Status", { t: "Scenes", num: true }, { t: "Score so far", num: true }, "Committed", ""],
-            v.entries.map((e) => [owner(e[1]), String(e[2] || "").replace(/_/g, " "), h("td", { class: "num", text: e[4] ? (e[3] || 0) + " / " + e[4] : "—" }), h("td", { class: "num", text: score3(e[5]) }), when(e[7] + "Z"), "UID " + e[0]])) : null,
-          boardNote ? h("p", { class: "note", text: boardNote }) : null,
-          h("h3", { text: "Round and entries" }),
-          kv([["Round", v.round ? v.round.n + " · ends " + when(v.round.ends) + " (in " + until(v.round.ends) + ")" : null], ["Entries scored", counts.scored], ["Being played now", counts.phase1], ["Invalid / unpaid", (counts.invalid || 0) + " / " + (counts.unpaid || 0)], ["Scenes per entry", r2 && bp.sizes2 ? bp.sizes2 : rules.scenes ? rules.scenes + ", then " + rules.phase2_scenes + " re-run on the organisers' side" : null], ["Pay split of the top three", shares], r2 ? ["Final check of round " + (rn - 1), (counts.passed || 0) + " passed, " + (counts.disqualified || 0) + " refused, " + (counts.scored || 0) + " waiting"] : ["Next round's skill (bin-picking-v2)", v.skills && "bin-picking-v2" in v.skills ? (v.skills["bin-picking-v2"] ? "ACTIVE" : "listed, switched off") : null]])),
-        panel("Fee and our slot", "What an entry needs",
-          kv([["Our UID", slot.uid], ["Registered at block", fmtInt(slot.registered_block)], ["Entry fee", ((v.fee && v.fee.tao) || en.fee_tao || 0.1) + " TAO per entry"], ["Fee paid", en.fee_paid ? "yes" : "not yet"], ["Image pushed", en.image_pushed ? "yes" : "not yet"], ["Candidate", en.candidate], ["Fee vault holds", isNum(vault.tao) ? vault.tao + " TAO (" + Math.round(vault.tao / 0.1) + " fees)" : null], ["Chain head", fmtInt(slot.head)]]),
-          en.deadline_note ? h("p", { class: "note", text: en.deadline_note }) : null,
-          h("h3", { text: "Newest entries on chain" }),
-          h("ul", { class: "feed" }, (v.chain_log || []).slice().reverse().slice(0, 8).map((ln) => h("li", { text: String(ln).replace(/ hotkey .*$/, "") }))))),
-      h("div", { class: "grid two" },
-        panel("Alerts", "Everything the watches raised, newest first", alerts.length ? h("ul", { class: "feed" }, alerts.slice(0, 30).map(alertItem)) : h("div", { class: "empty", text: "No alerts." })),
-        panel("Discord: SN58 channel", "The organisers first, then other miners (their words, unverified)",
-          h("ul", { class: "feed" }, team.slice(0, 5).map((m) => h("li", { class: "key" }, h("span", { class: "t", text: m.at }), h("span", { class: "who", text: m.who }), m.text)),
-            other.slice(0, 8).map((m) => h("li", null, h("span", { class: "t", text: m.at }), h("span", { class: "who", text: m.who }), m.text))))),
-    ];
-  }
-
-  // ------------------------------------------------------------------------------------------ verification
-  function renderVerification() {
-    const vf = STATE.verification;
-    if (!vf) return [panel("Verification", "", h("div", { class: "empty", text: "No final record yet." }))];
-    const o = vf.ours || {}, lim = vf.limits || {}, dl = vf.deadlines || {}, img = vf.image || {};
-    const eq = (x) => (x && isNum(x.equal) ? x.equal + " of " + (x.paired || x.compared) : "—");
-    const okEq = (x) => !!x && x.equal === (x.paired || x.compared);
-    const det = (vf.determinism_B || {}).determinism || {};
-    const mark = (ok, text) => h("span", { class: ok ? "pass" : "fail", text: text });
-    const rows = [
-      ["Two runs give the same actions", "all equal", mark(okEq(det), eq(det))],
-      ["Live path against re-run path", "all equal", mark(okEq(vf.phase1_vs_phase2_hashes_A_C), eq(vf.phase1_vs_phase2_hashes_A_C))],
-      ["1 CPU against 4 CPUs", "all equal", mark(okEq(vf.cpus1_vs_cpus4_hashes), eq(vf.cpus1_vs_cpus4_hashes))],
-      ["Machine against machine", "all equal", mark(okEq(vf.worker_vs_this_machine_hashes), eq(vf.worker_vs_this_machine_hashes))],
-      ["First answer", "10 s (our margin 7 s)", mark(lim.first_act_max_s <= 10, (lim.first_act_max_s || 0).toFixed(2) + " s at most")],
-      ["Later answers", "2 s (our margin 1.3 s)", mark(lim.later_act_max_s <= 2, (lim.later_act_max_s || 0).toFixed(2) + " s at most")],
-      ["Late or timed-out steps", "none", mark((lim.late_acts || 0) === 0 && (lim.step_timeouts || 0) === 0, (lim.late_acts || 0) + " late, " + (lim.step_timeouts || 0) + " timed out")],
-      ["Whole scene, re-run on 4 CPUs", "45 s (our margin 15 s)", mark(lim.phase2_cpus4_wall_max_s <= 45, (lim.phase2_cpus4_wall_max_s || 0).toFixed(1) + " s at most")],
-      ["Whole scene on 1 CPU (our own safety check)", "our margin 32 s", mark(lim.phase2_cpus1_wall_max_s <= 45, (lim.phase2_cpus1_wall_max_s || 0).toFixed(1) + " s at most")],
-      ["Memory", "8 GB", mark((lim.peak_rss_mb || 0) < 8000, ((lim.peak_rss_mb || 0) / 1000).toFixed(2) + " GB at peak")],
-      ["Rehearsed successes confirmed by the harness", "all", mark(o.verdict_check && o.verdict_check.mismatch_count === 0, o.verdict_check ? o.verdict_check.plan_success_harness_success + " of " + o.verdict_check.plan_success : "—")],
-    ];
-    const cls = o.by_class || {}, outc = o.outcomes || {}, ways = vf.ways_of_success || {};
-    return [
-      panel(roundNow() >= 2 ? "Round 1's last version: verification" : "Verification of the best version", "Cycle " + vf.cycle + " · image " + (img.tag || "—") + " · final set " + ((vf.set || {}).seed || "—") + ": " + (o.successes || "—") + " of " + ((vf.set || {}).scenes || "—") + " solved" + (o.ci95 ? " (95% " + o.ci95.map((x) => (100 * x).toFixed(1)).join("–") + "%)" : ""),
-        table(["Check", "Limit", "Measured"], rows)),
-      h("div", { class: "grid two" },
-        panel("By kind of scene", "Hardest class that applies", table(["Class", { t: "Solved", num: true }, { t: "Of", num: true }, { t: "Share", num: true }], Object.keys(cls).map((k) => [k, h("td", { class: "num", text: cls[k][0] }), h("td", { class: "num", text: cls[k][1] }), h("td", { class: "num", text: pct1(cls[k][0] / cls[k][1]) })]))),
-        panel("How scenes ended, and which pinch won", "", table(["Outcome", { t: "Scenes", num: true }], Object.keys(outc).map((k) => [k.replace(/_/g, " "), h("td", { class: "num", text: outc[k] })])),
-          h("h3", { text: "Successes by family" }), table(["Family", { t: "Scenes", num: true }], Object.keys(ways).map((k) => [k.replace(/_/g, " "), h("td", { class: "num", text: ways[k] })])))),
-    ];
-  }
-
-  // ------------------------------------------------------------------------------------------ round 2
-  function renderRound2() {
-    const r = STATE.round2;
-    if (!r) return [panel("Round 2", "", h("div", { class: "empty", text: "No plan recorded yet." }))];
-    const a = r.announcement || {}, v = V2();
-    const v2on = v.skills && v.skills["bin-picking-v2"];
-    return [
-      panel("Round 2: what the organisers said", (a.who || "") + " · " + when(a.at), h("p", { class: "note", text: a.text || "" }),
-        h("p", null, roundNow() >= 2 ? chip("running", "Round " + roundNow() + " is running") : chip(v2on ? "running" : "queued", v2on ? "bin-picking-v2 is ACTIVE" : "bin-picking-v2 is listed, not yet active")),
-        h("ul", { class: "feed" }, (r.known || []).map((k) => h("li", { text: k })))),
-      h("div", { class: "grid two" },
-        panel(roundNow() >= 2 ? "Round-2 plan" : "Day-one plan", roundNow() >= 2 ? "In order" : "In order; nothing here waits for us except the organisers' release", table(["Step", "What", "State"], (r.plan || []).map((p) => [p.step, p.detail, chip(/ready/.test(p.state || "") ? "ready" : /waiting/.test(p.state || "") ? "queued" : "planned", p.state)]))),
-        panel("Lessons from round 1", "What we change", (r.lessons || []).map((l) => h("div", { class: "finding" }, h("div", { class: "title", text: l.title }), h("p", { text: l.text }))))),
-      panel("What we carry over", "", h("ul", { class: "feed" }, (r.assets || []).map((k) => h("li", { text: k })))),
-    ];
+  function announcements() {
+    if (!SIG) return panel("Announcements", "Waiting for the live feed.");
+    const items = feedItems();
+    return panel("Announcements", "The organisers' Discord messages, other miners' messages (unverified) and the watches' alerts, newest first",
+      items.length ? h("ul", { class: "feed" }, items.map(feedItem)) : h("div", { class: "empty", text: "Nothing yet." }));
   }
 
   // ------------------------------------------------------------------------------------------ render
-  const TABS = [["overview", "Overview", renderOverview], ["methods", "Methods", renderMethods], ["research", "Research", renderResearch],
-    ["monitoring", "Monitoring", renderMonitoring], ["verification", "Verification", renderVerification], ["round2", "Round 2", renderRound2]];
+  function renderStatus() {
+    const box = $("#status");
+    if (!box) return;
+    if (!RAW) { box.replaceChildren(); $("#updated").textContent = ""; return; }
+    const t = SIG ? tms(SIG.generated) : NaN, age = (now() - t) / 1000;
+    const cls = !SIG ? "down" : FIX ? "live" : age < 240 && SIG_SRC === "live" ? "live" : age < 900 ? "late" : "down";
+    const line = !SIG ? "live feed: " + (SIG_ERR || "loading…") : "live feed updated " + agoCoarse(t) + (FIX ? " (fixture)" : SIG_SRC === "live" ? "" : " (delayed copy)");
+    if (box.getAttribute("data-line") !== cls + line) {
+      box.setAttribute("data-line", cls + line);
+      box.replaceChildren(h("span", { class: "dot " + cls, "aria-hidden": "true" }), line);
+    }
+    const st = STATE ? "lab state updated " + agoCoarse(tms(STATE.generated)) : "";
+    if ($("#updated").textContent !== st) $("#updated").textContent = st;
+  }
+  // every second: countdowns, relative times, the stale marks; a redraw when a round starts or ends
+  function tick() {
+    const t = now();
+    if (STATE && BOUNDARY && t >= BOUNDARY) { BOUNDARY = null; render(); return; }
+    document.querySelectorAll("[data-cd]").forEach((e) => { e.textContent = left(+e.getAttribute("data-cd") - t); });
+    document.querySelectorAll("[data-ago]").forEach((e) => { e.textContent = ago(+e.getAttribute("data-ago")); });
+    document.querySelectorAll("[data-stale-at]").forEach((e) => {
+      const stale = t - +e.getAttribute("data-stale-at") > CONF.staleMs, b = e.querySelector(".badge.stale");
+      e.classList.toggle("is-stale", stale);
+      if (b) b.hidden = !stale;
+    });
+    renderStatus();
+  }
   function render() {
     if (!STATE) return;
-    $("#lock-btn").hidden = false;
-    const tab = TABS.find((t) => t[0] === UI.tab) || TABS[0], rsel = selRound();
-    const nm = ((STATE.binpick || {}).methods || []).filter((m) => (m.round || 1) === rsel).length, nr = ((STATE.research || {}).items || []).length;
-    const nav = h("nav", { class: "tabs", role: "tablist" }, TABS.map((t) => h("button", { type: "button", role: "tab", "aria-selected": t[0] === tab[0] ? "true" : "false",
-      onclick: () => { UI.tab = t[0]; store.set("attune.v2.tab", t[0]); render(); } }, t[1], t[0] === "methods" ? h("span", { class: "count", text: nm }) : t[0] === "research" ? h("span", { class: "count", text: nr }) : null)));
-    let head, body;
-    try { head = [roundBar(), renderKpis()]; } catch (e) { head = [panel("The header failed to draw", String(e && e.message ? e.message : e))]; }
-    try { body = tab[2](); } catch (e) { body = [panel("This view failed to draw", String(e && e.message ? e.message : e))]; }
+    $("#lock-btn").hidden = !!FIX;
+    const r = roundInfo(selRound());
+    const part = (fn) => { try { return fn(); } catch (e) { return panel("This part failed to draw", String(e && e.message ? e.message : e)); } };
     const app = $("#app");
     app.replaceChildren();
-    append(app, [head, nav, h("div", { role: "tabpanel" }, body)]);
-    applyMeters(app);
+    append(app, [part(roundTabs), part(() => headerCards(r)), part(stepStrip), part(pipelineBoard), part(machinesPanel), part(() => scorePanel(r)), part(announcements)]);
+    applyWidths(app);
     drawCharts(app);
-    renderStatus();
-    $("#foot").textContent = "Decrypted in your browser. The lab state updates on every publish; the live feed (board, chain, Discord, computers) every minute.";
+    BOUNDARY = nextBoundary();
+    tick();
+    $("#foot").textContent = "Decrypted in your browser. Times in CET. The live feed (board, sessions, queues, machines, Discord) refreshes every minute; the lab state on every publish.";
   }
   function renderLock(msg) {
     $("#lock-btn").hidden = true;
@@ -863,12 +1044,20 @@
     if (STATE) render(); else renderLock();
     setInterval(refreshState, CONF.stateMs);
     setInterval(refreshSignals, CONF.signalsMs);
-    setInterval(() => { if (STATE && UI.tab === "overview") renderStatus(); }, 5000);
+    setInterval(tick, 1000);
     refreshSignals();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshState(); refreshSignals(); } });
   }
-  if (typeof window !== "undefined" && window.__ATTUNE_TEST__) {
+  // the fixture: no fetch, no key; the same rendering and the same timers for the clock
+  function bootFixture() {
+    STATE = obj(FIX.state); SIG = FIX.signals && typeof FIX.signals === "object" ? FIX.signals : null;
+    RAW = new Uint8Array(1); SIG_SRC = "fixture";
+    const n = parseInt(FIX.round, 10);
+    if (n > 0) UI.round = n;
+    $("#theme-btn").addEventListener("click", toggleTheme);
     window.addEventListener("resize", onResize);
-    window.__ATTUNE_TEST__({ setState: (st, sig) => { STATE = st; SIG = sig; RAW = new Uint8Array(1); BLOB = { salt: "x" }; SIG_SRC = "live"; }, render, setTab: (t) => { UI.tab = t; }, setRound: (n) => { UI.round = n; }, openAll: () => { ((STATE.binpick || {}).methods || []).forEach((m) => { UI.open[m.id] = true; }); } });
-  } else boot();
+    render();
+    setInterval(tick, 1000);
+  }
+  if (FIX) bootFixture(); else boot();
 })();
