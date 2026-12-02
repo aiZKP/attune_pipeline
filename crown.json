@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -220,23 +222,20 @@
         "gone": true
       },
       "docs/reference/key-numbers": {
-        "sha": null,
-        "chars": 0,
-        "gone": true
+        "sha": "391c6db77882",
+        "chars": 2893
       },
       "docs/reference/faq": {
-        "sha": null,
-        "chars": 0,
-        "gone": true
+        "sha": "391c6db77882",
+        "chars": 2893
       },
       "docs/reference/glossary": {
-        "sha": "160ac4efc299",
-        "chars": 8185
+        "sha": "391c6db77882",
+        "chars": 2893
       },
       "docs/reference/the-record": {
-        "sha": null,
-        "chars": 0,
-        "gone": true
+        "sha": "391c6db77882",
+        "chars": 2893
       }
     },
     "blog": [
@@ -261,25 +260,13 @@
       "datasets/robotensor/robotwin-aloha-clean": "2026-09-16T23:13:07"
     },
     "docs_links": [
-      "docs/contributors",
-      "docs/contributors/account",
-      "docs/contributors/console",
-      "docs/contributors/points",
-      "docs/contributors/wallet",
-      "docs/expert-scripts",
-      "docs/expert-scripts/build",
-      "docs/expert-scripts/commit",
-      "docs/expert-scripts/evaluation",
-      "docs/expert-scripts/protocol",
-      "docs/expert-scripts/rules",
-      "docs/expert-scripts/scenes",
-      "docs/expert-scripts/serve",
       "docs/faq",
-      "docs/reference/api",
-      "docs/reference/cli",
-      "docs/reference/glossary",
-      "docs/reference/limits",
-      "docs/rewards",
+      "docs/miners",
+      "docs/miners/contribution",
+      "docs/miners/evaluation",
+      "docs/miners/expert",
+      "docs/miners/protocol",
+      "docs/skill-tree",
       "docs/validators"
     ],
     "whitepaper": {
@@ -295,75 +282,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-02T17:28:02Z",
+  "checked_at": "2026-12-02T17:29:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-02T17:28:02Z",
+  "changed_at": "2026-12-02T17:29:02Z",
   "alerts": [
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/reference/api",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/reference/api"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/reference/cli",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/reference/cli"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/reference/limits",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/reference/limits"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/rewards",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/rewards"
-    },
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/validators",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/validators"
-    },
-    {
-      "at": "2026-11-24T14:57:02Z",
-      "kind": "docs-page",
-      "page": "docs/reference/glossary",
-      "now": null,
-      "chars": [
-        5920,
-        6165
-      ],
-      "text": "The organisers' page 'docs/reference/glossary' changed its text (5920 -> 6165 characters)"
-    },
-    {
-      "at": "2026-11-24T15:53:02Z",
-      "kind": "repo",
-      "name": "vector-env",
-      "text": "New public repository: robotensor/vector-env"
-    },
-    {
-      "at": "2026-11-24T15:53:02Z",
-      "kind": "repo",
-      "name": "vector-miner",
-      "text": "New public repository: robotensor/vector-miner"
-    },
-    {
-      "at": "2026-11-24T15:53:02Z",
-      "kind": "repo",
-      "name": "vector-sim",
-      "text": "New public repository: robotensor/vector-sim"
-    },
-    {
-      "at": "2026-11-24T15:53:02Z",
-      "kind": "repo",
-      "name": "vector-validator",
-      "text": "New public repository: robotensor/vector-validator"
-    },
     {
       "at": "2026-11-24T18:32:02Z",
       "kind": "hf-repo",
@@ -537,6 +459,86 @@
       "from": "2026-11-28T09:06:53Z",
       "to": "2026-12-02T16:59:50Z",
       "text": "New commits on robotensor/vector-validator (pushed 2026-12-02T16:59:50Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ],
+      "text": "The organisers' page 'docs/reference/faq' changed its text (0 -> 2893 characters)"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        8185,
+        2893
+      ],
+      "text": "The organisers' page 'docs/reference/glossary' changed its text (8185 -> 2893 characters)"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ],
+      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (0 -> 2893 characters)"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ],
+      "text": "The organisers' page 'docs/reference/the-record' changed its text (0 -> 2893 characters)"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/contribution",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/contribution"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/evaluation",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/evaluation"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/expert",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/expert"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/protocol",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/protocol"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/skill-tree",
+      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/skill-tree"
     }
   ]
 }
