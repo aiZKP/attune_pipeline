@@ -504,9 +504,12 @@
       extra || null);
   }
   function pipelineBoard() {
-    const L = LOOP(), V = obj(L.views);
+    const L = LOOP(), sel = selRound(), VB = obj(L.views_by_round);
     if (!SIG) return panel("Pipeline", "Waiting for the live feed.");
     if (L.error) return panel("Pipeline", "The loop's feed failed (" + L.error + ").");
+    // the board follows the round tab: closed rounds show their history, the loop's round its live queues
+    const V = VB[String(sel)] ? obj(VB[String(sel)]) : sel === champRound() ? obj(L.views) : null;
+    if (!V) return panel("Pipeline · round " + sel, "No queue history for round " + sel + " (the queues started in round 2's last days).");
     const parked = arr(V.parked_ideas);
     const parkedEl = parked.length
       ? h("details", { class: "parked", open: !!UI.open.parked, ontoggle: (ev) => { UI.open.parked = ev.currentTarget.open; } },
@@ -514,7 +517,7 @@
         h("ul", null, parked.map((it) => h("li", null, h("span", { class: "mono", text: (it.id || "—") + " " }), it.title || ""))))
       : h("div", { class: "parked", text: "0 parked" });
     const success = arr(V.success).filter(Boolean).slice().sort((a, b) => (tms(b.at) || 0) - (tms(a.at) || 0));
-    return panel("Pipeline", h("span", { class: "legendline" }, "Cards in their author's colour: ", whoTag("claude-a"), " ", whoTag("codex-a"),
+    return panel("Pipeline · round " + sel, h("span", { class: "legendline" }, "Cards in their author's colour: ", whoTag("claude-a"), " ", whoTag("codex-a"),
       " · bundles and the success list belong to Claude A, scoring to ", whoTag("claude-b")),
       h("div", { class: "board" },
         column("Idea queue", arr(V.idea_queue).filter(Boolean), (it) => ideaCard(it, true), "No ideas waiting", parkedEl),
