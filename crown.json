@@ -159,7 +159,7 @@
       "vector-orchestrator": "2026-11-09T13:12:31Z",
       "RoboTwin-Vector": "2026-10-07T17:29:41Z",
       "vector-miner": "2026-11-28T09:06:56Z",
-      "vector-env": "2026-11-28T09:06:54Z",
+      "vector-env": "2026-12-02T14:30:18Z",
       "vector-sim": "2026-11-28T09:06:55Z",
       "vector-validator": "2026-11-28T09:06:53Z",
       "vector-app": "2026-11-25T16:12:37Z"
@@ -295,16 +295,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-02T14:30:02Z",
+  "checked_at": "2026-12-02T14:31:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-02T14:30:02Z",
+  "changed_at": "2026-12-02T14:31:02Z",
   "alerts": [
-    {
-      "at": "2026-11-24T13:22:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/expert-scripts/protocol",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/expert-scripts/protocol"
-    },
     {
       "at": "2026-11-24T13:22:02Z",
       "kind": "docs-new-page",
@@ -527,6 +521,14 @@
         2011
       ],
       "text": "The organisers' page 'home' changed its text (2012 -> 2011 characters)"
+    },
+    {
+      "at": "2026-12-02T14:31:02Z",
+      "kind": "repo-push",
+      "name": "vector-env",
+      "from": "2026-11-28T09:06:54Z",
+      "to": "2026-12-02T14:30:18Z",
+      "text": "New commits on robotensor/vector-env (pushed 2026-12-02T14:30:18Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
