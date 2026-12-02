@@ -518,6 +518,16 @@
       "at": "2026-12-02T17:29:02Z",
       "kind": "docs-new-page",
       "path": "docs/skill-tree"
+    },
+    {
+      "at": "2026-12-02T18:59:01Z",
+      "kind": "docs-page",
+      "page": "home",
+      "now": null,
+      "chars": [
+        2011,
+        2012
+      ]
     }
   ]
 }
