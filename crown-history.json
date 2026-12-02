@@ -448,6 +448,76 @@
       "name": "vector-validator",
       "from": "2026-11-28T09:06:53Z",
       "to": "2026-12-02T16:59:50Z"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ]
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        8185,
+        2893
+      ]
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ]
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        0,
+        2893
+      ]
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/contribution"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/evaluation"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/expert"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/miners/protocol"
+    },
+    {
+      "at": "2026-12-02T17:29:02Z",
+      "kind": "docs-new-page",
+      "path": "docs/skill-tree"
     }
   ]
 }
