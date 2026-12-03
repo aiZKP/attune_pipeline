@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -254,8 +256,7 @@
     "hf_org": {
       "models/robotensor/vector-kings": "2026-11-13T11:10:53",
       "models/robotensor/vector_base": "2026-10-12T11:40:57",
-      "datasets/robotensor/vector-bundle": "2026-11-25T06:34:19",
-      "datasets/robotensor/robotwin-aloha-clean": "2026-09-16T23:13:07"
+      "datasets/robotensor/vector-bundle": "2026-11-25T06:34:19"
     },
     "docs_links": [
       "docs/faq",
@@ -280,9 +281,9 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-03T14:58:02Z",
+  "checked_at": "2026-12-03T14:59:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-03T14:58:02Z",
+  "changed_at": "2026-12-03T14:59:02Z",
   "alerts": [
     {
       "at": "2026-11-26T08:29:02Z",
