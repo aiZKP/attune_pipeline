@@ -573,6 +573,56 @@
       "name": "vector-miner",
       "from": "2026-12-03T12:06:39Z",
       "to": "2026-12-03T15:56:48Z"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ]
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ]
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ]
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ]
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "home",
+      "now": null,
+      "chars": [
+        2011,
+        2045
+      ]
     }
   ]
 }
