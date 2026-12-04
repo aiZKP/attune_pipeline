@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -186,8 +188,8 @@
     },
     "docs_pages": {
       "home": {
-        "sha": "c344b5a0e568",
-        "chars": 2011
+        "sha": "ca359f1ec750",
+        "chars": 2045
       },
       "docs/guide/the-tasks": {
         "sha": null,
@@ -220,20 +222,20 @@
         "gone": true
       },
       "docs/reference/key-numbers": {
-        "sha": "391c6db77882",
-        "chars": 2893
+        "sha": "20ceb67769d3",
+        "chars": 2927
       },
       "docs/reference/faq": {
-        "sha": "391c6db77882",
-        "chars": 2893
+        "sha": "20ceb67769d3",
+        "chars": 2927
       },
       "docs/reference/glossary": {
-        "sha": "391c6db77882",
-        "chars": 2893
+        "sha": "20ceb67769d3",
+        "chars": 2927
       },
       "docs/reference/the-record": {
-        "sha": "391c6db77882",
-        "chars": 2893
+        "sha": "20ceb67769d3",
+        "chars": 2927
       }
     },
     "blog": [
@@ -279,56 +281,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-04T08:28:02Z",
+  "checked_at": "2026-12-04T08:29:01Z",
   "checked_by": "local",
-  "changed_at": "2026-12-04T08:28:02Z",
+  "changed_at": "2026-12-04T08:29:01Z",
   "alerts": [
-    {
-      "at": "2026-11-28T09:07:01Z",
-      "kind": "repo-push",
-      "name": "vector-miner",
-      "from": "2026-11-26T07:57:21Z",
-      "to": "2026-11-28T09:06:56Z",
-      "text": "New commits on robotensor/vector-miner (pushed 2026-11-28T09:06:56Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
-    {
-      "at": "2026-11-28T09:07:01Z",
-      "kind": "repo-push",
-      "name": "vector-sim",
-      "from": "2026-11-24T15:52:48Z",
-      "to": "2026-11-28T09:06:55Z",
-      "text": "New commits on robotensor/vector-sim (pushed 2026-11-28T09:06:55Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
-    {
-      "at": "2026-11-28T09:07:01Z",
-      "kind": "repo-push",
-      "name": "vector-validator",
-      "from": "2026-11-24T15:52:54Z",
-      "to": "2026-11-28T09:06:53Z",
-      "text": "New commits on robotensor/vector-validator (pushed 2026-11-28T09:06:53Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
-    {
-      "at": "2026-11-28T12:29:02Z",
-      "kind": "docs-page",
-      "page": "docs/reference/glossary",
-      "now": null,
-      "chars": [
-        6352,
-        8180
-      ],
-      "text": "The organisers' page 'docs/reference/glossary' changed its text (6352 -> 8180 characters)"
-    },
-    {
-      "at": "2026-11-28T12:29:02Z",
-      "kind": "docs-page",
-      "page": "home",
-      "now": null,
-      "chars": [
-        2056,
-        2011
-      ],
-      "text": "The organisers' page 'home' changed its text (2056 -> 2011 characters)"
-    },
     {
       "at": "2026-11-28T17:59:02Z",
       "kind": "docs-page",
@@ -543,6 +499,61 @@
       "from": "2026-12-03T12:06:39Z",
       "to": "2026-12-03T15:56:48Z",
       "text": "New commits on robotensor/vector-miner (pushed 2026-12-03T15:56:48Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ],
+      "text": "The organisers' page 'docs/reference/faq' changed its text (2893 -> 2927 characters)"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ],
+      "text": "The organisers' page 'docs/reference/glossary' changed its text (2893 -> 2927 characters)"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ],
+      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (2893 -> 2927 characters)"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        2893,
+        2927
+      ],
+      "text": "The organisers' page 'docs/reference/the-record' changed its text (2893 -> 2927 characters)"
+    },
+    {
+      "at": "2026-12-04T08:29:01Z",
+      "kind": "docs-page",
+      "page": "home",
+      "now": null,
+      "chars": [
+        2011,
+        2045
+      ],
+      "text": "The organisers' page 'home' changed its text (2011 -> 2045 characters)"
     }
   ]
 }
