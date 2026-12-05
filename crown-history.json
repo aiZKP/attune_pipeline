@@ -623,6 +623,46 @@
         2011,
         2045
       ]
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ]
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ]
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ]
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ]
     }
   ]
 }
