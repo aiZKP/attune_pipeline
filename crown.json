@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -220,20 +222,20 @@
         "gone": true
       },
       "docs/reference/key-numbers": {
-        "sha": "20ceb67769d3",
-        "chars": 2927
+        "sha": "583a6ee4357c",
+        "chars": 2948
       },
       "docs/reference/faq": {
-        "sha": "20ceb67769d3",
-        "chars": 2927
+        "sha": "583a6ee4357c",
+        "chars": 2948
       },
       "docs/reference/glossary": {
-        "sha": "20ceb67769d3",
-        "chars": 2927
+        "sha": "583a6ee4357c",
+        "chars": 2948
       },
       "docs/reference/the-record": {
-        "sha": "20ceb67769d3",
-        "chars": 2927
+        "sha": "583a6ee4357c",
+        "chars": 2948
       }
     },
     "blog": [
@@ -279,51 +281,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-05T07:58:02Z",
+  "checked_at": "2026-12-05T07:59:01Z",
   "checked_by": "local",
-  "changed_at": "2026-12-05T07:58:02Z",
+  "changed_at": "2026-12-05T07:59:01Z",
   "alerts": [
-    {
-      "at": "2026-11-28T17:59:02Z",
-      "kind": "docs-page",
-      "page": "docs/reference/glossary",
-      "now": null,
-      "chars": [
-        8180,
-        8185
-      ],
-      "text": "The organisers' page 'docs/reference/glossary' changed its text (8180 -> 8185 characters)"
-    },
-    {
-      "at": "2026-12-02T12:59:02Z",
-      "kind": "docs-page",
-      "page": "home",
-      "now": null,
-      "chars": [
-        2011,
-        2012
-      ],
-      "text": "The organisers' page 'home' changed its text (2011 -> 2012 characters)"
-    },
-    {
-      "at": "2026-12-02T13:29:02Z",
-      "kind": "docs-page",
-      "page": "home",
-      "now": null,
-      "chars": [
-        2012,
-        2011
-      ],
-      "text": "The organisers' page 'home' changed its text (2012 -> 2011 characters)"
-    },
-    {
-      "at": "2026-12-02T14:31:02Z",
-      "kind": "repo-push",
-      "name": "vector-env",
-      "from": "2026-11-28T09:06:54Z",
-      "to": "2026-12-02T14:30:18Z",
-      "text": "New commits on robotensor/vector-env (pushed 2026-12-02T14:30:18Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
     {
       "at": "2026-12-02T17:00:02Z",
       "kind": "repo-push",
@@ -552,6 +513,50 @@
         2045
       ],
       "text": "The organisers' page 'home' changed its text (2011 -> 2045 characters)"
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ],
+      "text": "The organisers' page 'docs/reference/faq' changed its text (2927 -> 2948 characters)"
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ],
+      "text": "The organisers' page 'docs/reference/glossary' changed its text (2927 -> 2948 characters)"
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ],
+      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (2927 -> 2948 characters)"
+    },
+    {
+      "at": "2026-12-05T07:59:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        2927,
+        2948
+      ],
+      "text": "The organisers' page 'docs/reference/the-record' changed its text (2927 -> 2948 characters)"
     }
   ]
 }
