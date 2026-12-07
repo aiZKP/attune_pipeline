@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -186,8 +188,8 @@
     },
     "docs_pages": {
       "home": {
-        "sha": "ca359f1ec750",
-        "chars": 2045
+        "sha": "9a574b3f2679",
+        "chars": 2046
       },
       "docs/guide/the-tasks": {
         "sha": null,
@@ -279,18 +281,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-07T19:29:02Z",
+  "checked_at": "2026-12-07T19:30:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-07T19:29:02Z",
+  "changed_at": "2026-12-07T19:30:02Z",
   "alerts": [
-    {
-      "at": "2026-12-02T17:00:02Z",
-      "kind": "repo-push",
-      "name": "vector-validator",
-      "from": "2026-11-28T09:06:53Z",
-      "to": "2026-12-02T16:59:50Z",
-      "text": "New commits on robotensor/vector-validator (pushed 2026-12-02T16:59:50Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
     {
       "at": "2026-12-02T17:29:02Z",
       "kind": "docs-page",
@@ -555,6 +549,17 @@
       "from": "2026-12-03T12:06:38Z",
       "to": "2026-12-05T13:25:09Z",
       "text": "New commits on robotensor/vector-sim (pushed 2026-12-05T13:25:09Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-07T19:30:02Z",
+      "kind": "docs-page",
+      "page": "home",
+      "now": null,
+      "chars": [
+        2045,
+        2046
+      ],
+      "text": "The organisers' page 'home' changed its text (2045 -> 2046 characters)"
     }
   ]
 }
