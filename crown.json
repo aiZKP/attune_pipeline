@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -220,20 +222,20 @@
         "gone": true
       },
       "docs/reference/key-numbers": {
-        "sha": "583a6ee4357c",
-        "chars": 2948
+        "sha": "b93e8a2bd231",
+        "chars": 3050
       },
       "docs/reference/faq": {
-        "sha": "583a6ee4357c",
-        "chars": 2948
+        "sha": "b93e8a2bd231",
+        "chars": 3050
       },
       "docs/reference/glossary": {
-        "sha": "583a6ee4357c",
-        "chars": 2948
+        "sha": "b93e8a2bd231",
+        "chars": 3050
       },
       "docs/reference/the-record": {
-        "sha": "583a6ee4357c",
-        "chars": 2948
+        "sha": "b93e8a2bd231",
+        "chars": 3050
       }
     },
     "blog": [
@@ -279,44 +281,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-10T13:02:02Z",
+  "checked_at": "2026-12-10T13:03:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-10T13:02:02Z",
+  "changed_at": "2026-12-10T13:03:02Z",
   "alerts": [
-    {
-      "at": "2026-12-02T17:29:02Z",
-      "kind": "docs-page",
-      "page": "docs/reference/key-numbers",
-      "now": null,
-      "chars": [
-        0,
-        2893
-      ],
-      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (0 -> 2893 characters)"
-    },
-    {
-      "at": "2026-12-02T17:29:02Z",
-      "kind": "docs-page",
-      "page": "docs/reference/the-record",
-      "now": null,
-      "chars": [
-        0,
-        2893
-      ],
-      "text": "The organisers' page 'docs/reference/the-record' changed its text (0 -> 2893 characters)"
-    },
-    {
-      "at": "2026-12-02T17:29:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/miners",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners"
-    },
-    {
-      "at": "2026-12-02T17:29:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/miners/contribution",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/contribution"
-    },
     {
       "at": "2026-12-02T17:29:02Z",
       "kind": "docs-new-page",
@@ -555,6 +523,50 @@
       "from": "2026-12-05T13:25:14Z",
       "to": "2026-12-10T12:51:33Z",
       "text": "New commits on robotensor/vector-miner (pushed 2026-12-10T12:51:33Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-10T13:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        2948,
+        3050
+      ],
+      "text": "The organisers' page 'docs/reference/faq' changed its text (2948 -> 3050 characters)"
+    },
+    {
+      "at": "2026-12-10T13:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        2948,
+        3050
+      ],
+      "text": "The organisers' page 'docs/reference/glossary' changed its text (2948 -> 3050 characters)"
+    },
+    {
+      "at": "2026-12-10T13:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        2948,
+        3050
+      ],
+      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (2948 -> 3050 characters)"
+    },
+    {
+      "at": "2026-12-10T13:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        2948,
+        3050
+      ],
+      "text": "The organisers' page 'docs/reference/the-record' changed its text (2948 -> 3050 characters)"
     }
   ]
 }
