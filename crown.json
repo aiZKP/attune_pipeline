@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -220,20 +222,20 @@
         "gone": true
       },
       "docs/reference/key-numbers": {
-        "sha": "adc23b740d06",
-        "chars": 3312
+        "sha": "9a436a59cc88",
+        "chars": 3303
       },
       "docs/reference/faq": {
-        "sha": "adc23b740d06",
-        "chars": 3312
+        "sha": "9a436a59cc88",
+        "chars": 3303
       },
       "docs/reference/glossary": {
-        "sha": "adc23b740d06",
-        "chars": 3312
+        "sha": "9a436a59cc88",
+        "chars": 3303
       },
       "docs/reference/the-record": {
-        "sha": "adc23b740d06",
-        "chars": 3312
+        "sha": "9a436a59cc88",
+        "chars": 3303
       }
     },
     "blog": [
@@ -272,61 +274,17 @@
       "modified": "Tue, 17 Nov 2026 23:35:09 GMT"
     },
     "v2_probe": {
-      "docs/roadmap": 503,
-      "docs/mining": 503,
-      "docs/mining/submit": 503,
-      "api/public/docs": 503
+      "docs/roadmap": 404,
+      "docs/mining": 404,
+      "docs/mining/submit": 404,
+      "api/public/docs": 404
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-11T15:02:02Z",
+  "checked_at": "2026-12-11T15:03:01Z",
   "checked_by": "local",
-  "changed_at": "2026-12-11T15:02:02Z",
+  "changed_at": "2026-12-11T15:03:01Z",
   "alerts": [
-    {
-      "at": "2026-12-04T08:29:01Z",
-      "kind": "docs-page",
-      "page": "docs/reference/key-numbers",
-      "now": null,
-      "chars": [
-        2893,
-        2927
-      ],
-      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (2893 -> 2927 characters)"
-    },
-    {
-      "at": "2026-12-04T08:29:01Z",
-      "kind": "docs-page",
-      "page": "docs/reference/the-record",
-      "now": null,
-      "chars": [
-        2893,
-        2927
-      ],
-      "text": "The organisers' page 'docs/reference/the-record' changed its text (2893 -> 2927 characters)"
-    },
-    {
-      "at": "2026-12-04T08:29:01Z",
-      "kind": "docs-page",
-      "page": "home",
-      "now": null,
-      "chars": [
-        2011,
-        2045
-      ],
-      "text": "The organisers' page 'home' changed its text (2011 -> 2045 characters)"
-    },
-    {
-      "at": "2026-12-05T07:59:01Z",
-      "kind": "docs-page",
-      "page": "docs/reference/faq",
-      "now": null,
-      "chars": [
-        2927,
-        2948
-      ],
-      "text": "The organisers' page 'docs/reference/faq' changed its text (2927 -> 2948 characters)"
-    },
     {
       "at": "2026-12-05T07:59:01Z",
       "kind": "docs-page",
@@ -579,6 +537,50 @@
       "from": "2026-12-02T16:59:50Z",
       "to": "2026-12-11T14:44:33Z",
       "text": "New commits on robotensor/vector-validator (pushed 2026-12-11T14:44:33Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ],
+      "text": "The organisers' page 'docs/reference/faq' changed its text (3312 -> 3303 characters)"
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ],
+      "text": "The organisers' page 'docs/reference/glossary' changed its text (3312 -> 3303 characters)"
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ],
+      "text": "The organisers' page 'docs/reference/key-numbers' changed its text (3312 -> 3303 characters)"
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ],
+      "text": "The organisers' page 'docs/reference/the-record' changed its text (3312 -> 3303 characters)"
     }
   ]
 }
