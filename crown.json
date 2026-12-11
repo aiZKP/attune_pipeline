@@ -160,7 +160,7 @@
       "RoboTwin-Vector": "2026-10-07T17:29:41Z",
       "vector-miner": "2026-12-10T12:51:33Z",
       "vector-env": "2026-12-05T13:25:11Z",
-      "vector-sim": "2026-12-05T13:25:09Z",
+      "vector-sim": "2026-12-11T10:54:13Z",
       "vector-validator": "2026-12-02T16:59:50Z",
       "vector-app": "2026-12-03T15:30:13Z"
     },
@@ -279,16 +279,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-11T10:54:02Z",
+  "checked_at": "2026-12-11T10:55:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-11T10:54:02Z",
+  "changed_at": "2026-12-11T10:55:02Z",
   "alerts": [
-    {
-      "at": "2026-12-02T17:29:02Z",
-      "kind": "docs-new-page",
-      "path": "docs/miners/protocol",
-      "text": "A new page in the organisers' docs: https://vector.robotensor.ai/docs/miners/protocol"
-    },
     {
       "at": "2026-12-02T17:29:02Z",
       "kind": "docs-new-page",
@@ -575,6 +569,14 @@
         2045
       ],
       "text": "The organisers' page 'home' changed its text (2046 -> 2045 characters)"
+    },
+    {
+      "at": "2026-12-11T10:55:02Z",
+      "kind": "repo-push",
+      "name": "vector-sim",
+      "from": "2026-12-05T13:25:09Z",
+      "to": "2026-12-11T10:54:13Z",
+      "text": "New commits on robotensor/vector-sim (pushed 2026-12-11T10:54:13Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
