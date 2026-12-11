@@ -162,7 +162,7 @@
       "vector-env": "2026-12-05T13:25:11Z",
       "vector-sim": "2026-12-11T14:44:30Z",
       "vector-validator": "2026-12-11T14:44:33Z",
-      "vector-app": "2026-12-11T12:11:46Z"
+      "vector-app": "2026-12-11T15:56:42Z"
     },
     "org_repos": [
       ".github",
@@ -279,21 +279,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-11T15:56:02Z",
+  "checked_at": "2026-12-11T15:57:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-11T15:56:02Z",
+  "changed_at": "2026-12-11T15:57:02Z",
   "alerts": [
-    {
-      "at": "2026-12-05T07:59:01Z",
-      "kind": "docs-page",
-      "page": "docs/reference/glossary",
-      "now": null,
-      "chars": [
-        2927,
-        2948
-      ],
-      "text": "The organisers' page 'docs/reference/glossary' changed its text (2927 -> 2948 characters)"
-    },
     {
       "at": "2026-12-05T07:59:01Z",
       "kind": "docs-page",
@@ -579,6 +568,14 @@
         3303
       ],
       "text": "The organisers' page 'docs/reference/the-record' changed its text (3312 -> 3303 characters)"
+    },
+    {
+      "at": "2026-12-11T15:57:02Z",
+      "kind": "repo-push",
+      "name": "vector-app",
+      "from": "2026-12-11T12:11:46Z",
+      "to": "2026-12-11T15:56:42Z",
+      "text": "New commits on robotensor/vector-app (pushed 2026-12-11T15:56:42Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
