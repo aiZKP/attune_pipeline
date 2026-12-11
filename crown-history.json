@@ -860,6 +860,46 @@
       "name": "vector-validator",
       "from": "2026-12-02T16:59:50Z",
       "to": "2026-12-11T14:44:33Z"
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ]
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ]
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ]
+    },
+    {
+      "at": "2026-12-11T15:03:01Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        3312,
+        3303
+      ]
     }
   ]
 }
