@@ -75,7 +75,9 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -162,7 +164,7 @@
       "vector-env": "2026-12-05T13:25:11Z",
       "vector-sim": "2026-12-11T14:44:30Z",
       "vector-validator": "2026-12-11T14:44:33Z",
-      "vector-app": "2026-12-11T15:56:42Z"
+      "vector-app": "2026-12-11T18:32:07Z"
     },
     "org_repos": [
       ".github",
@@ -279,18 +281,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-11T18:32:01Z",
+  "checked_at": "2026-12-11T18:33:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-11T18:32:01Z",
+  "changed_at": "2026-12-11T18:33:02Z",
   "alerts": [
-    {
-      "at": "2026-12-05T13:26:02Z",
-      "kind": "repo-push",
-      "name": "vector-env",
-      "from": "2026-12-03T12:06:36Z",
-      "to": "2026-12-05T13:25:11Z",
-      "text": "New commits on robotensor/vector-env (pushed 2026-12-05T13:25:11Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
     {
       "at": "2026-12-05T13:26:02Z",
       "kind": "repo-push",
@@ -576,6 +570,14 @@
         2045
       ],
       "text": "The organisers' page 'home' changed its text (2046 -> 2045 characters)"
+    },
+    {
+      "at": "2026-12-11T18:33:02Z",
+      "kind": "repo-push",
+      "name": "vector-app",
+      "from": "2026-12-11T15:56:42Z",
+      "to": "2026-12-11T18:32:07Z",
+      "text": "New commits on robotensor/vector-app (pushed 2026-12-11T18:32:07Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
