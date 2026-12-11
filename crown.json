@@ -75,7 +75,11 @@
     }
   },
   "watch": {
-    "errors": [],
+    "errors": [
+      "docs: HTTPError",
+      "docs_links: HTTPError",
+      "whitepaper: HTTPError"
+    ],
     "branches": {
       "vector-orchestrator": {
         "main": "9b14b234bf3bd5ea4aa4d0a06632647927550314",
@@ -272,16 +276,16 @@
       "modified": "Tue, 17 Nov 2026 23:35:09 GMT"
     },
     "v2_probe": {
-      "docs/roadmap": 404,
-      "docs/mining": 404,
-      "docs/mining/submit": 404,
-      "api/public/docs": 404
+      "docs/roadmap": 503,
+      "docs/mining": 503,
+      "docs/mining/submit": 503,
+      "api/public/docs": 503
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-11T12:02:02Z",
+  "checked_at": "2026-12-11T12:03:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-11T12:02:02Z",
+  "changed_at": "2026-12-11T12:03:02Z",
   "alerts": [
     {
       "at": "2026-12-03T12:07:02Z",
