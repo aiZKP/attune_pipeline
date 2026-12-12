@@ -948,6 +948,46 @@
       "name": "vector-sim",
       "from": "2026-12-11T14:44:30Z",
       "to": "2026-12-12T14:38:31Z"
+    },
+    {
+      "at": "2026-12-12T15:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/faq",
+      "now": null,
+      "chars": [
+        3303,
+        3260
+      ]
+    },
+    {
+      "at": "2026-12-12T15:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/glossary",
+      "now": null,
+      "chars": [
+        3303,
+        3260
+      ]
+    },
+    {
+      "at": "2026-12-12T15:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/key-numbers",
+      "now": null,
+      "chars": [
+        3303,
+        3260
+      ]
+    },
+    {
+      "at": "2026-12-12T15:03:02Z",
+      "kind": "docs-page",
+      "page": "docs/reference/the-record",
+      "now": null,
+      "chars": [
+        3303,
+        3260
+      ]
     }
   ]
 }
