@@ -159,8 +159,8 @@
       "vector-orchestrator": "2026-11-09T13:12:31Z",
       "RoboTwin-Vector": "2026-10-07T17:29:41Z",
       "vector-miner": "2026-12-11T14:44:32Z",
-      "vector-env": "2026-12-05T13:25:11Z",
-      "vector-sim": "2026-12-11T14:44:30Z",
+      "vector-env": "2026-12-12T14:38:32Z",
+      "vector-sim": "2026-12-12T14:38:31Z",
       "vector-validator": "2026-12-11T14:44:33Z",
       "vector-app": "2026-12-11T18:32:07Z"
     },
@@ -279,26 +279,10 @@
     },
     "interval_min": 1
   },
-  "checked_at": "2026-12-12T14:38:02Z",
+  "checked_at": "2026-12-12T14:39:02Z",
   "checked_by": "local",
-  "changed_at": "2026-12-12T14:38:02Z",
+  "changed_at": "2026-12-12T14:39:02Z",
   "alerts": [
-    {
-      "at": "2026-12-05T13:26:02Z",
-      "kind": "repo-push",
-      "name": "vector-miner",
-      "from": "2026-12-03T15:56:48Z",
-      "to": "2026-12-05T13:25:14Z",
-      "text": "New commits on robotensor/vector-miner (pushed 2026-12-05T13:25:14Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
-    {
-      "at": "2026-12-05T13:26:02Z",
-      "kind": "repo-push",
-      "name": "vector-sim",
-      "from": "2026-12-03T12:06:38Z",
-      "to": "2026-12-05T13:25:09Z",
-      "text": "New commits on robotensor/vector-sim (pushed 2026-12-05T13:25:09Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
-    },
     {
       "at": "2026-12-07T19:30:02Z",
       "kind": "docs-page",
@@ -576,6 +560,22 @@
       "from": "2026-12-11T15:56:42Z",
       "to": "2026-12-11T18:32:07Z",
       "text": "New commits on robotensor/vector-app (pushed 2026-12-11T18:32:07Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-12T14:39:02Z",
+      "kind": "repo-push",
+      "name": "vector-env",
+      "from": "2026-12-05T13:25:11Z",
+      "to": "2026-12-12T14:38:32Z",
+      "text": "New commits on robotensor/vector-env (pushed 2026-12-12T14:38:32Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
+    },
+    {
+      "at": "2026-12-12T14:39:02Z",
+      "kind": "repo-push",
+      "name": "vector-sim",
+      "from": "2026-12-11T14:44:30Z",
+      "to": "2026-12-12T14:38:31Z",
+      "text": "New commits on robotensor/vector-sim (pushed 2026-12-12T14:38:31Z): outside the three pinned repositories, where a new model or benchmark (World Action Model, ICIL) would be built"
     }
   ]
 }
