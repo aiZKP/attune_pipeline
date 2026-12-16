@@ -1,8 +1,9 @@
 name: crown-watch
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
+  # Paused 2026-12-16. To restart, restore these two lines:
+  # schedule:
+  #   - cron: "*/15 * * * *"
   workflow_dispatch: {}
 
 permissions:
